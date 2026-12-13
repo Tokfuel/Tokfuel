@@ -1,8 +1,8 @@
 name: Daily release
 
-# Tokfuel/Sources（および Tests・パッケージ定義）に変更が入っている日だけ、人手を介さず
+# App/（および Package 定義）に変更が入っている日だけ、人手を介さず
 # patch bump → PR 作成 → マージまでを完走させる（#119）。マージ後は既存の release.yml が
-# versions/macos の変更を検知して従来どおりビルド・公証・GitHub Release を作る（そちら側は
+# Info.plist の変更を検知して従来どおりビルド・公証・GitHub Release を作る（そちら側は
 # 変更しない）。
 #
 # main にブランチ保護（required status checks）が無いため、GitHub の auto-merge は
@@ -53,7 +53,7 @@ jobs:
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if git diff --quiet "$LAST_TAG" -- Tokfuel/Sources Tokfuel/Tests Package.swift Package.resolved; then
+          if git diff --quiet "$LAST_TAG" -- App Package.swift Package.resolved; then
             echo "no relevant changes since $LAST_TAG; skipping"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
@@ -74,14 +74,13 @@ jobs:
       - name: Resolve next version
         id: version
         if: steps.existing.outputs.skip != 'true' && steps.diff.outputs.skip != 'true'
-        run: bash scripts/resolve-release-version.sh macos patch
+        run: bash Scripts/resolve-release-version.sh macos patch
 
       - name: Update version files
         if: steps.existing.outputs.skip != 'true' && steps.diff.outputs.skip != 'true'
         env:
           NEXT: ${{ steps.version.outputs.version }}
         run: |
-          printf '%s\n' "$NEXT" > versions/macos
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $NEXT" Info.plist
 
       - name: Open and merge the bump PR
@@ -96,7 +95,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
-          git add versions/macos Info.plist
+          git add Info.plist
           git commit -m "chore(release): bump macos version to ${NEXT}"
           git push origin "$BRANCH"
 
@@ -105,14 +104,13 @@ jobs:
             --body "$(cat <<EOF
           ## 概要
 
-          \`Tokfuel/Sources\`（または \`Tests\` / パッケージ定義）に変更があったため、\`versions/macos\` を **${CURRENT}** から **${NEXT}** へ自動で patch bump します（[#119](https://github.com/Tokfuel/Tokfuel/issues/119)）。
+          \`App/\`（または パッケージ定義）に変更があったため、版を **${CURRENT}** から **${NEXT}** へ自動で patch bump します（[#119](https://github.com/Tokfuel/Tokfuel/issues/119)）。
 
           このワークフロー内で \`swift test\` を通した上で作成しているため、レビューを待たずにこのまま自動マージします。マージ後は \`release.yml\` がタグ \`${TAG}\` の GitHub Release まで進めます。
 
           ## 変更内容
 
-          - \`versions/macos\`：${CURRENT} → ${NEXT}
-          - \`Info.plist\`：\`CFBundleShortVersionString\` を同じ値に揃える
+          - \`Info.plist\`：\`CFBundleShortVersionString\` を ${CURRENT} → ${NEXT} に更新
           EOF
           )"
 
