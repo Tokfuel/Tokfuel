@@ -51,7 +51,9 @@ actor TranscriptArchive<Parser: TranscriptParser> {
         let latest = archive.files.values.filter { $0.parser.limits != nil }
             .max { ($0.parser.limits?.checkedAt ?? .distantPast) < ($1.parser.limits?.checkedAt ?? .distantPast) }
         return SourceReading(entries: archive.files.values.flatMap(\.entries),
-                             limits: latest?.parser.limits, plan: latest?.parser.plan)
+                             limits: latest?.parser.limits, plan: latest?.parser.plan,
+                             // 契約の種類が書かれるのは ChatGPT のプランで使ったときだけで、API キーでは空になる。
+                             billing: latest?.parser.plan == nil ? nil : .subscription)
     }
 
     private func update(_ url: URL, modified: Date, size: UInt64) {

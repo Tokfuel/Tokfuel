@@ -12,6 +12,8 @@ public struct CapStatus: Identifiable, Equatable, Sendable {
     public let level: BudgetLevel
     /// 単価が分からず、金額に入れられなかった利用がある。
     public let hasUnpriced: Bool
+    /// 対象が定額のアカウントだけで、コストでは測れない。0 のまま黙っていると、見張れていると誤解される。
+    public let isUnmeasurable: Bool
     public let interval: DateInterval
 
     public var id: UUID { cap.id }
@@ -20,12 +22,13 @@ public struct CapStatus: Identifiable, Equatable, Sendable {
     public var limitText: String { Self.text(limit, cap.metric) }
 
     public init(cap: UsageCap, title: String, used: Double, limit: Double, hasUnpriced: Bool = false,
-                interval: DateInterval) {
+                isUnmeasurable: Bool = false, interval: DateInterval) {
         self.cap = cap
         self.title = title
         self.used = used
         self.limit = limit
         self.hasUnpriced = hasUnpriced
+        self.isUnmeasurable = isUnmeasurable
         self.interval = interval
         level = BudgetLevel(spend: used, limit: limit, warnPercent: cap.warnPercent)
     }

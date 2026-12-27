@@ -75,8 +75,8 @@ public enum ScreenshotRenderer {
         }),
         ("cap-alert", {
             let store = fixtureStore()
-            store.settings.caps[1].amount = 11
-            return try capture(window(BudgetAlertView(status: store.capStatuses[1])))
+            store.settings.caps[0].amount = 160
+            return try capture(window(BudgetAlertView(status: store.capStatuses[0])))
         })
     ]
 
@@ -144,18 +144,18 @@ public enum ScreenshotRenderer {
         if !showsNotice { settings.acknowledgeAnalyticsNotice() }
         settings.caps = [
             UsageCap(name: "会社の Opus", accounts: [company.id], models: ["claude-opus*"], amount: 250),
-            UsageCap(accounts: [personal.id], period: .day, amount: 15)
+            UsageCap(accounts: [personal.id], period: .day, metric: .tokens, amount: 7_000_000)
         ]
         let entries = isEmpty ? [:] : entries()
         var sources = isEmpty ? [] : [
             FixtureSource(account: personal, reading: SourceReading(
                 entries: entries[personal.id] ?? [],
-                limits: limits([("5時間", 53, 2.2, 5.0 / 24), ("週", 24, 80, 7)]), plan: "Max")),
+                limits: limits([("5時間", 53, 2.2, 5.0 / 24), ("週", 24, 80, 7)]), plan: "Max", billing: .subscription)),
             FixtureSource(account: company, reading: SourceReading(
-                entries: entries[company.id] ?? [], limits: limits([("利用額", 84, 370, 31)]), plan: "Enterprise")),
+                entries: entries[company.id] ?? [], limits: limits([("利用額", 84, 370, 31)]), plan: "Enterprise", billing: .metered)),
             FixtureSource(account: UsageAccount(agent: .codex), reading: SourceReading(
                 entries: entries["codex"] ?? [],
-                limits: limits([("5時間", 12, 3.5, 5.0 / 24), ("週", 38, 60, 7)], age: 3 * 3_600), plan: "Plus"))
+                limits: limits([("5時間", 12, 3.5, 5.0 / 24), ("週", 38, 60, 7)], age: 3 * 3_600), plan: "Plus", billing: .subscription))
         ]
         if !isEmpty {
             sources.append(FixtureSource(account: UsageAccount(agent: .cursor), reading: SourceReading(

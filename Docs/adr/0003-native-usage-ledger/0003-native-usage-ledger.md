@@ -31,6 +31,7 @@ issue: "#5"
 - Parsed records stay in `~/Library/Application Support/Tokfuel/history/` for up to two years. Conversation content is never stored
 - An account is a config folder (`CLAUDE_CONFIG_DIR` or `CODEX_HOME`). `~/.claude-*` and `~/.codex-*` folders that hold history are found automatically
 - Remaining limits come only from what each agent received itself: `.claude.json` for Claude, `rate_limits` in the history for Codex, and the usage API for Cursor
+- Only pay-as-you-go accounts get a cost. Pricing flat-rate use at API rates gives an amount nobody pays, and it can't be added to real charges
 - The screen can be narrowed to chosen accounts. The choice is remembered, and Settings decides separately what the menu bar shows
 - A cap can target chosen accounts and models. A model family, such as every Opus, can be a target
 - Detected agents are counted without any setup and can be excluded in Settings. Excluded agents are not read

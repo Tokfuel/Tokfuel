@@ -50,6 +50,11 @@
   The button at the top right picks which accounts to show. It applies to all three screens and is
   still set the next time you open it.
 
+- 💴 **Never mix flat-rate and pay-as-you-go**
+
+  Cost shows only accounts billed by usage. Tokfuel never converts flat-rate use into dollars and adds
+  it in.
+
 - 👥 **Count work and personal use separately**
 
   Folders you split with `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, such as `~/.claude-enterprise`, are
@@ -92,9 +97,13 @@ Settings and Tokfuel stops reading its data.
 Limits are the values each agent last received. Claude Code and Codex update them only while you use
 them, so Tokfuel shows their age once they are more than 30 minutes old.
 
-Amounts are estimates at public API prices, not what a flat-rate plan bills you. A model with no
-known price shows "—" and is left out of the total. Cursor usage covered by your plan isn't
-billed, so it isn't counted.
+Cost covers pay-as-you-go accounts only. Flat-rate plans such as Claude Pro or Max and Codex Plus have
+no per-use price, so Tokfuel leaves them out of cost and shows their tokens and limits instead. It
+detects the billing type from your plan, and you can change it in Settings.
+
+Pay-as-you-go amounts use official API prices or the agent's own records, without contract discounts. A
+model with no known price shows "—" and is left out of the total. Cursor usage covered by your plan
+isn't billed, so it isn't counted.
 
 ### Network use
 

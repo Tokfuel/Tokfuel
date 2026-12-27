@@ -81,6 +81,42 @@ struct UsageStoreTests {
         #expect(!store.isFiltered)
     }
 
+    @Test func 定額の利用は金額にせず従量の額と混ぜない() async {
+        let settings = makeSettings()
+        settings.menuBarValue = .cost
+        settings.caps = [UsageCap(amount: 100), UsageCap(accounts: ["claude"], amount: 100),
+                         UsageCap(accounts: ["claude"], metric: .tokens, amount: 1_000)]
+        let store = await loadedStore([
+            StubSource(.claude, reading: SourceReading(entries: [entry(.claude, 50)], limits: limits(30),
+                                                       billing: .subscription)),
+            StubSource(.claude, "enterprise", reading: SourceReading(entries: [entry(.claude, 3)], billing: .metered))
+        ], settings: settings)
+        #expect(store.total.cost == 3)
+        #expect(store.countedAccounts.map(\.id) == [company])
+        #expect(store.rows(by: .model).map(\.amount.cost) == [3])
+        #expect(store.series.map(\.id) == [company])
+        #expect(store.menuBarItems.map(\.text) == ["70%", "$3.00"])
+        #expect(store.capStatuses.map(\.used) == [3, 0, 100])
+        #expect(store.capStatuses.map(\.isUnmeasurable) == [false, true, false])
+        store.tab = .tokens
+        #expect(store.total.tokens == 200)
+        #expect(store.countedAccounts.count == 2)
+    }
+
+    @Test func 払った額が無い画面ではコストを出さない() async {
+        let settings = makeSettings()
+        let store = await loadedStore([
+            StubSource(.claude, reading: SourceReading(entries: [entry(.claude, 50)], billing: .subscription)),
+            StubSource(.pi, reading: SourceReading(entries: [entry(.pi, daysAgo: 60, 1)]))
+        ], settings: settings)
+        #expect(store.tabs == [.tokens, .limits])
+        #expect(store.currentTab == .tokens)
+        #expect(store.total.tokens == 100)
+        settings.setBilling(.metered, for: store.accounts[0])
+        #expect(store.currentTab == .cost)
+        #expect(store.total.cost == 50)
+    }
+
     @Test func 絞り込みは開き直しても続き相手がいなくなれば全部に戻る() async {
         let defaults = scratchDefaults()
         let sources = [StubSource(.claude), StubSource(.claude, "enterprise"), StubSource(.codex)]
@@ -352,12 +388,14 @@ struct CSVExportTests {
         let day = LocalDay.date(from: "2026-07-16")!
         let csv = CSVExport.csv([
             .init(day: day, account: "claude", project: "/p/a,b", model: "m", amount: .init(cost: 1.5, tokens: 10)),
-            .init(day: day, account: "codex", project: nil, model: "=cmd()", amount: .init(tokens: 2, hasUnpriced: true))
-        ]) { $0.uppercased() }
+            .init(day: day, account: "codex", project: nil, model: "=cmd()", amount: .init(tokens: 2, hasUnpriced: true)),
+            .init(day: day, account: "pro", project: nil, model: "m", amount: .init(cost: 9, tokens: 3))
+        ], flat: ["pro"]) { $0.uppercased() }
         #expect(csv == """
-        date,account,project,model,cost_usd,tokens
-        2026-07-16,CLAUDE,"/p/a,b",m,1.500000,10
-        2026-07-16,CODEX,,'=cmd(),,2
+        date,account,billing,project,model,cost_usd,tokens
+        2026-07-16,CLAUDE,metered,"/p/a,b",m,1.500000,10
+        2026-07-16,CODEX,metered,,'=cmd(),,2
+        2026-07-16,PRO,subscription,,m,,3
 
         """)
     }

@@ -19,7 +19,8 @@ public struct TranscriptSource: UsageSource {
             var reading = await archive.read(under: root)
             guard let accountFile else { return reading }
             let account = ClaudeAccountFile.reading(at: accountFile)
-            (reading.limits, reading.plan, reading.rates) = (account.limits, account.plan, account.rates)
+            (reading.limits, reading.plan) = (account.limits, account.plan)
+            (reading.billing, reading.rates) = (account.billing, account.rates)
             return reading
         }
     }

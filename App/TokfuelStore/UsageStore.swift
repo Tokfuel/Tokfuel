@@ -81,6 +81,11 @@ public final class UsageStore: ObservableObject {
         accounts.filter { isSelected($0) && (!isIdle($0) || amount(of: $0).tokens > 0) }
     }
 
+    /// 今の画面で数えているもの。
+    public var countedAccounts: [UsageAccount] {
+        activeAccounts.filter { countedFilter.accounts?.contains($0.id) ?? true }
+    }
+
     public var idleAccounts: [UsageAccount] {
         let active = Set(activeAccounts)
         return accounts.filter { isSelected($0) && !active.contains($0) }
@@ -146,20 +151,44 @@ public final class UsageStore: ObservableObject {
     // 日付が変わると「今日」が動くので、値を覚えずそのつど今の時刻から求める。
 
     public var interval: DateInterval { range.interval(now: now()) }
-    public var metric: UsageMetric { tab.metric }
+    public var metric: UsageMetric { currentTab.metric }
+
+    public func detectedBilling(of account: UsageAccount) -> Billing {
+        readings[account.id]?.billing ?? (account.agent == .copilot ? .subscription : .metered)
+    }
+
+    public func billing(of account: UsageAccount) -> Billing {
+        settings.accountBilling[account.id] ?? detectedBilling(of: account)
+    }
+
+    private var meteredIDs: Set<String> { Set(accounts.filter { billing(of: $0) == .metered }.map(\.id)) }
+
+    /// 定額だけの人や、定額のアカウントに絞った画面に、いつも空のコストは見せない。
+    public var tabs: [PanelTab] {
+        let hasCost = !hasLoaded || accounts.contains {
+            isSelected($0) && billing(of: $0) == .metered && !isIdle($0)
+        }
+        return PanelTab.allCases.filter { $0 != .cost || hasCost }
+    }
+
+    public var currentTab: PanelTab { tabs.contains(tab) ? tab : .tokens }
 
     /// 選んだアカウントが 1 つも無くなったら、何も出ない画面にせず全部に戻す。
-    public var isFiltered: Bool { !filter.accounts.isEmpty }
+    public var isFiltered: Bool { filter.accounts != nil }
     public var filter: UsageFilter {
-        UsageFilter(accounts: selectedAccounts.intersection(accounts.map(\.id)))
+        let selected = selectedAccounts.intersection(accounts.map(\.id))
+        return UsageFilter(accounts: selected.isEmpty ? nil : selected)
     }
 
-    private func isSelected(_ account: UsageAccount) -> Bool {
-        filter.accounts.isEmpty || filter.accounts.contains(account.id)
+    /// 今の画面で数えるもの。コストでは、定額のアカウントを外す。
+    private var countedFilter: UsageFilter {
+        metric == .cost ? UsageFilter(accounts: filter.accounts?.intersection(meteredIDs) ?? meteredIDs) : filter
     }
+
+    public func isSelected(_ account: UsageAccount) -> Bool { filter.accounts?.contains(account.id) ?? true }
 
     public func toggleSelection(of account: UsageAccount) {
-        var selection = filter.accounts
+        var selection = filter.accounts ?? []
         if selection.remove(account.id) == nil { selection.insert(account.id) }
         selectedAccounts = selection.count == accounts.count ? [] : selection
     }
@@ -168,7 +197,7 @@ public final class UsageStore: ObservableObject {
         selectedAccounts = filter.accounts == [account.id] ? [] : [account.id]
     }
 
-    public var total: UsageLedger.Amount { ledger.total(in: interval, filter) }
+    public var total: UsageLedger.Amount { ledger.total(in: interval, countedFilter) }
 
     public var hasUsage: Bool {
         let shown = total
@@ -184,7 +213,7 @@ public final class UsageStore: ObservableObject {
     }
 
     public func rows(by grouping: UsageLedger.Grouping) -> [UsageLedger.Row] {
-        ledger.rows(in: interval, by: grouping, metric: metric, filter)
+        ledger.rows(in: interval, by: grouping, metric: metric, countedFilter)
     }
 
     public struct Series: Identifiable {
@@ -196,24 +225,34 @@ public final class UsageStore: ObservableObject {
     public var steps: [Date] { range.steps(now: now()) }
 
     public var series: [Series] {
-        let values = ledger.series(steps: steps, end: interval.end, metric: metric, filter)
+        let values = ledger.series(steps: steps, end: interval.end, metric: metric, countedFilter)
         return accounts.compactMap { account in values[account.id].map { Series(account: account, values: $0) } }
     }
 
     /// 絞り込んでいる間は、ほかのアカウントだけを見張るキャップを出さない。
     public var visibleCaps: [CapStatus] {
-        let shown = filter.accounts
-        return capStatuses.filter { shown.isEmpty || $0.cap.accounts.isEmpty || !$0.cap.accounts.isDisjoint(with: shown) }
+        guard let shown = filter.accounts else { return capStatuses }
+        return capStatuses.filter { $0.cap.accounts.isEmpty || !$0.cap.accounts.isDisjoint(with: shown) }
     }
 
     public var capStatuses: [CapStatus] { settings.caps.filter { $0.amount > 0 }.map(status) }
 
     private func status(of cap: UsageCap) -> CapStatus {
         let interval = cap.period.interval(containing: now())
-        let used = ledger.total(in: interval, cap.filter)
+        let used = amount(for: cap)
         return CapStatus(cap: cap, title: title(of: cap), used: used.value(cap.metric),
                          limit: cap.metric == .cost ? settings.usd(cap.amount) : cap.amount,
-                         hasUnpriced: cap.metric == .cost && used.hasUnpriced, interval: interval)
+                         hasUnpriced: cap.metric == .cost && used.hasUnpriced,
+                         isUnmeasurable: filter(for: cap).accounts?.isEmpty ?? false, interval: interval)
+    }
+
+    private func filter(for cap: UsageCap) -> UsageFilter {
+        guard cap.metric == .cost else { return cap.filter }
+        return UsageFilter(accounts: cap.filter.accounts?.intersection(meteredIDs) ?? meteredIDs, models: cap.models)
+    }
+
+    public func amount(for cap: UsageCap) -> UsageLedger.Amount {
+        ledger.total(in: cap.period.interval(containing: now()), filter(for: cap))
     }
 
     /// 名前を付けなくても、何を見張っているかが読めるようにする。
@@ -262,14 +301,16 @@ public final class UsageStore: ObservableObject {
     }
 
     private func menuBarItem(for account: UsageAccount) -> MenuBarItem {
-        if settings.menuBarValue == .limit, let window = limits(of: account)?.tightest(at: now()) {
+        let isFlat = billing(of: account) == .subscription
+        // 定額にはかかった額が無いので、コストを選んでいても残りを出す。% と通貨記号で見分けられる。
+        if settings.menuBarValue == .limit || (settings.menuBarValue == .cost && isFlat), let window = limits(of: account)?.tightest(at: now()) {
             let shown = settings.showsRemaining ? window.remaining(at: now()) : window.used(at: now())
             return MenuBarItem(account: account, text: "\(Int(shown.rounded()))%", gauge: shown / 100,
                                level: Self.level(of: window, at: now()))
         }
         let amount = today(of: account)
         let text = isUnknown(account) ? "—"
-            : settings.menuBarValue == .tokens ? TokenUsage.format(amount.tokens)
+            : settings.menuBarValue == .tokens || isFlat ? TokenUsage.format(amount.tokens)
             : amount.isCostUnknown ? "—" : Money.format(amount.cost)
         return MenuBarItem(account: account, text: text, gauge: nil, level: .ok)
     }

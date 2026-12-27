@@ -6,11 +6,11 @@ import UniformTypeIdentifiers
 
 public enum CSVExport {
     /// 表計算でそのまま集計できるよう、見出し 1 行と「日 × アカウント × プロジェクト × モデル」の明細だけにする。
-    static func csv(_ rows: [UsageLedger.Detail], name: (String) -> String = { $0 }) -> String {
-        let header = "date,account,project,model,cost_usd,tokens"
+    static func csv(_ rows: [UsageLedger.Detail], flat: Set<String> = [], name: (String) -> String = { $0 }) -> String {
+        let header = "date,account,billing,project,model,cost_usd,tokens"
         let lines = rows.map { row in
-            [LocalDay.string(from: row.day), name(row.account), row.project ?? "", row.model,
-             row.amount.isCostUnknown ? "" : String(format: "%.6f", row.amount.cost), String(row.amount.tokens)]
+            [LocalDay.string(from: row.day), name(row.account), flat.contains(row.account) ? "subscription" : "metered", row.project ?? "", row.model,
+             row.amount.isCostUnknown || flat.contains(row.account) ? "" : String(format: "%.6f", row.amount.cost), String(row.amount.tokens)]
                 .map(escape).joined(separator: ",")
         }
         return ([header] + lines).joined(separator: "\n") + "\n"
@@ -27,7 +27,8 @@ public enum CSVExport {
     public static func run(store: UsageStore) {
         let names = Dictionary(store.detectedAccounts.map { ($0.id, store.settings.name(of: $0)) },
                                uniquingKeysWith: { $1 })
-        let content = csv(store.ledger.details(in: store.interval, store.filter)) { names[$0] ?? $0 }
+        let flat = Set(store.accounts.filter { store.billing(of: $0) == .subscription }.map(\.id))
+        let content = csv(store.ledger.details(in: store.interval, store.filter), flat: flat) { names[$0] ?? $0 }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.commaSeparatedText]
         panel.nameFieldStringValue = "Tokfuel \(LocalDay.string(from: store.now())) \(store.range.label).csv"

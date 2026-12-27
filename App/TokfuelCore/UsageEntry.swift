@@ -57,16 +57,20 @@ public struct SourceReading: Sendable {
     public var limits: LimitStatus?
     /// 契約の種類（Pro、Enterprise など）。
     public var plan: String?
+    /// 読み取り元が見分けられたときだけ入る。
+    public var billing: Billing?
     /// 単価表にまだ無いモデルのために、エージェント自身が持っている単価。
     public var rates: [String: ModelRate] = [:]
 
     public init(entries: [UsageEntry] = [], problem: SourceProblem? = nil, lastSuccess: Date? = nil,
-                limits: LimitStatus? = nil, plan: String? = nil, rates: [String: ModelRate] = [:]) {
+                limits: LimitStatus? = nil, plan: String? = nil, billing: Billing? = nil,
+                rates: [String: ModelRate] = [:]) {
         self.entries = entries
         self.problem = problem
         self.lastSuccess = lastSuccess
         self.limits = limits
         self.plan = plan
+        self.billing = billing
         self.rates = rates
     }
 }

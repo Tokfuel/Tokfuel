@@ -68,6 +68,7 @@ struct LimitReadingTests {
             #expect(reading.limits?.checkedAt == Date(timeIntervalSince1970: 1_783_684_800))
             #expect(reading.plan == "Enterprise")
             #expect(reading.rates["claude-new-9"]?.longCacheWrite == 8)
+            #expect(reading.billing == .subscription)
         }
     }
 
@@ -81,6 +82,8 @@ struct LimitReadingTests {
             let reading = await TranscriptSource.claude(directory: folder, storage: nil).load(isUserInitiated: false)
             #expect(reading.limits == nil)
             #expect(reading.plan == "Enterprise")
+            // 時間の枠が無い Enterprise は、使ったぶんだけ払う契約。
+            #expect(reading.billing == .metered)
         }
     }
 
@@ -105,6 +108,7 @@ struct LimitReadingTests {
             #expect(reading.limits?.windows.map(\.label) == ["5時間", "週"])
             #expect(reading.limits?.windows.map(\.usedPercent) == [20, 5])
             #expect(reading.plan == "Plus")
+            #expect(reading.billing == .subscription)
         }
     }
 

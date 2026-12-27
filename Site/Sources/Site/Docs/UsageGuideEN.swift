@@ -86,8 +86,10 @@ struct UsageGuideEN: StaticPage {
             Text("What the amounts mean").docsSubheading()
 
             Text("""
-            Amounts are estimates at public API prices, not what a flat-rate plan bills you. A \
-            model with no known price shows "—" and is left out of the total.
+            Cost adds up pay-as-you-go accounts only. Flat-rate plans such as Claude Pro or Codex \
+            Plus have no per-use price, so Tokfuel shows their tokens and limits instead. If it \
+            guessed the billing type wrong, change it under アカウント (Accounts) in Settings. \
+            Amounts use public prices or the agent's own records; unknown prices show "—".
             """)
             .foregroundStyle(.secondary)
 

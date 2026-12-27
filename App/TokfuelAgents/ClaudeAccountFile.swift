@@ -17,10 +17,14 @@ enum ClaudeAccountFile {
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return SourceReading() }
         let owner = root["oauthAccount"] as? [String: Any] ?? [:]
+        let plan = JSONValue.text(owner["organizationType"])
+        let limits = limits(root["cachedUsageUtilization"] as? [String: Any],
+                            owner: JSONValue.text(owner["accountUuid"]))
+        // 5 時間や週の枠で区切られる契約は定額。Enterprise には両方の契約があり、名前だけでは決まらない。
+        let hasWindows = limits?.windows.contains { $0.duration != nil } ?? false
+        let isFlat = hasWindows || ["claude_pro", "claude_max", "claude_team"].contains(plan)
         return SourceReading(
-            limits: limits(root["cachedUsageUtilization"] as? [String: Any],
-                           owner: JSONValue.text(owner["accountUuid"])),
-            plan: JSONValue.text(owner["organizationType"]).map(PlanName.display),
+            limits: limits, plan: plan.map(PlanName.display), billing: isFlat ? .subscription : .metered,
             rates: rates(root["additionalModelCostsCache"] as? [String: Any] ?? [:]))
     }
 

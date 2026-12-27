@@ -52,7 +52,7 @@ public struct UsageCap: Identifiable, Equatable, Sendable, Codable {
         self.warnPercent = warnPercent
     }
 
-    public var filter: UsageFilter { UsageFilter(accounts: accounts, models: models) }
+    public var filter: UsageFilter { UsageFilter(accounts: accounts.isEmpty ? nil : accounts, models: models) }
 
     /// `claude-opus-5-6` → `claude-opus*`。新しい版が出ても、キャップを作り直さずに済む。
     public static func family(of model: String) -> String? {
@@ -63,10 +63,11 @@ public struct UsageCap: Identifiable, Equatable, Sendable, Codable {
 }
 
 public struct UsageFilter: Equatable, Sendable {
-    public var accounts: Set<String>
+    /// nil はすべて。空の集合は「該当なし」で、意味が逆になる。
+    public var accounts: Set<String>?
     public var models: Set<String>
 
-    public init(accounts: Set<String> = [], models: Set<String> = []) {
+    public init(accounts: Set<String>? = nil, models: Set<String> = []) {
         self.accounts = accounts
         self.models = models
     }
@@ -74,7 +75,7 @@ public struct UsageFilter: Equatable, Sendable {
     public static let all = UsageFilter()
 
     func includes(_ slot: UsageLedger.Slot) -> Bool {
-        (accounts.isEmpty || accounts.contains(slot.account)) && (models.isEmpty || matches(slot.model))
+        (accounts?.contains(slot.account) ?? true) && (models.isEmpty || matches(slot.model))
     }
 
     private func matches(_ model: String) -> Bool {

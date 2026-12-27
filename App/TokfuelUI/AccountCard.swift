@@ -47,7 +47,6 @@ struct AccountUsageRow: View {
         let amount = store.amount(of: account)
         let isUnknown = store.isUnknown(account)
         let total = store.total.value(store.metric)
-        let other: UsageMetric = store.metric == .cost ? .tokens : .cost
         Button { store.showOnly(account) } label: {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
@@ -60,7 +59,7 @@ struct AccountUsageRow: View {
                     Text(total > 0 ? UsageText.percent(amount.value(store.metric) / total) : "")
                         .padding(.leading, 23)
                     Spacer()
-                    Text(isUnknown ? "" : UsageText.amount(amount, other) + (other == .tokens ? " トークン" : ""))
+                    Text(isUnknown || store.metric == .tokens ? "" : UsageText.amount(amount, .tokens) + " トークン")
                 }
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -160,6 +159,12 @@ struct CapRow: View {
             }
             .font(.callout)
             LimitMeter(fraction: status.fraction, color: status.level.color ?? .accentColor)
+            if status.isUnmeasurable {
+                Text("対象が定額のアカウントだけなので、コストでは測れません。トークンに変えてください。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if status.hasUnpriced {
                 Text("単価の分からないモデルの分は含まれていません。")
                     .font(.caption)

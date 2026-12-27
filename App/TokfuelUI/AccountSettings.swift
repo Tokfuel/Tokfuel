@@ -25,7 +25,7 @@ struct AccountSettings: View {
                     Text("使用履歴が見つかりません").foregroundStyle(.secondary)
                 }
             }
-            SettingsNote("ドラッグで並べ替えられます。チェックを外したアカウントは読み込みません。30日以上使っていないものは、また使うまでメニューバーに出しません。~/.claude-work や ~/.codex-work のように分けたフォルダは、自動で別のアカウントになります。")
+            SettingsNote("定額のアカウントは、コストに含めません。ドラッグで並べ替えられます。チェックを外したアカウントは読み込みません。30日以上使っていないものは、また使うまでメニューバーに出しません。~/.claude-work や ~/.codex-work のように分けたフォルダは、自動で別のアカウントになります。")
             ForEach(settings.extraFolders.keys.sorted(), id: \.self) { path in
                 HStack {
                     Image(systemName: "folder").foregroundStyle(.secondary)
@@ -87,6 +87,14 @@ private struct AccountSettingsRow: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            Picker("支払い", selection: Binding(get: { settings.accountBilling[account.id] },
+                                               set: { settings.setBilling($0, for: account) })) {
+                Text("自動（\(store.detectedBilling(of: account).label)）").tag(Billing?.none)
+                ForEach(Billing.allCases) { Text($0.label).tag(Billing?.some($0)) }
+            }
+            .labelsHidden()
+            .fixedSize()
+            .help("定額のアカウントは、コストに含めません。")
             Toggle("メニューバー", isOn: Binding(get: { settings.isInMenuBar(account) },
                                                  set: { settings.setInMenuBar($0, for: account) }))
                 .disabled(!settings.isIncluded(account))

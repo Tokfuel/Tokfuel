@@ -61,6 +61,13 @@ public final class AppSettings: ObservableObject {
         didSet { persist(accountColors, forKey: Keys.accountColors) }
     }
 
+    /// 自動の見分けが違うときだけ入る。
+    @Published public private(set) var accountBilling: [String: Billing] {
+        didSet { persist(accountBilling.mapValues(\.rawValue), forKey: Keys.accountBilling) }
+    }
+
+    public func setBilling(_ billing: Billing?, for account: UsageAccount) { accountBilling[account.id] = billing }
+
     public func name(of account: UsageAccount) -> String { accountNames[account.id] ?? account.defaultName }
 
     public func setName(_ name: String, for account: UsageAccount) {
@@ -167,6 +174,7 @@ public final class AppSettings: ObservableObject {
         static let accountOrder = "accountOrder"
         static let accountNames = "accountNames"
         static let accountColors = "accountColors"
+        static let accountBilling = "accountBilling"
         static let extraFolders = "extraFolders"
         static let hiddenSections = "hiddenSections"
         static let caps = "caps"
@@ -210,6 +218,8 @@ public final class AppSettings: ObservableObject {
         accountOrder = defaults.stringArray(forKey: Keys.accountOrder) ?? []
         accountNames = defaults.dictionary(forKey: Keys.accountNames) as? [String: String] ?? [:]
         accountColors = defaults.dictionary(forKey: Keys.accountColors) as? [String: String] ?? [:]
+        accountBilling = (defaults.dictionary(forKey: Keys.accountBilling) as? [String: String] ?? [:])
+            .compactMapValues(Billing.init(rawValue:))
         extraFolders = (defaults.dictionary(forKey: Keys.extraFolders) as? [String: String])?
             .compactMapValues(Agent.init(rawValue:)) ?? Self.migratedFolders(defaults)
         hiddenSections = Set((defaults.stringArray(forKey: Keys.hiddenSections) ?? [])

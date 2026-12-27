@@ -131,7 +131,7 @@ struct SettingsPaneView: View {
         .fixedSize()
         .padding(.top, 8)
         LabeledContent("") {
-            SettingsNote("アカウントごとに 1 つずつ並べます。上限の無いエージェントは、今日のコストを出します。")
+            SettingsNote("アカウントごとに 1 つずつ並べます。上限の無いものは今日のコストかトークン、定額のものはコストの代わりに上限の残りを出します。")
         }
         Picker("上限の見せ方:", selection: $settings.showsRemaining) {
             Text("残り").tag(true)

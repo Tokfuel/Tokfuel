@@ -33,7 +33,9 @@ struct CapSettings: View {
                         .padding(40)
                 }
             }
-            Button("キャップを追加…") { editing = UsageCap() }
+            Button("キャップを追加…") {
+                editing = UsageCap(metric: store.tabs.contains(.cost) ? .cost : .tokens)
+            }
             Form {
                 Picker("知らせ方:", selection: $settings.budgetAlertStyle) {
                     ForEach(BudgetAlertStyle.allCases) { Text($0.label).tag($0) }
@@ -70,10 +72,13 @@ struct CapEditor: View {
     private struct Choice: Identifiable {
         let id: String
         let title: String
+        var isDisabled = false
     }
 
     private var accounts: [Choice] {
-        let known = store.detectedAccounts.map { Choice(id: $0.id, title: store.settings.name(of: $0)) }
+        let known = store.detectedAccounts.map { Choice(
+            id: $0.id, title: store.settings.name(of: $0),
+            isDisabled: cap.metric == .cost && store.billing(of: $0) == .subscription) }
         // 今は見つからないアカウントやモデルも、対象から外せるように出しておく。
         return known + cap.accounts.subtracting(known.map(\.id)).sorted().map { Choice(id: $0, title: $0) }
     }
@@ -115,7 +120,7 @@ struct CapEditor: View {
                 .fixedSize()
             }
             HStack(alignment: .top, spacing: 14) {
-                choices("アカウント", all: "すべてのアカウント", accounts, selection: $cap.accounts)
+                choices("アカウント", all: cap.metric == .cost ? "すべて（定額を除く）" : "すべてのアカウント", accounts, selection: $cap.accounts)
                 choices("モデル", all: "すべてのモデル", models, selection: $cap.models)
             }
             Text("この期間に \(current)")
@@ -146,7 +151,7 @@ struct CapEditor: View {
 
     /// 対象を選びながら、どれくらいの上限が妥当かを決められるようにする。
     private var current: String {
-        let used = store.ledger.total(in: cap.period.interval(containing: store.now()), cap.filter)
+        let used = store.amount(for: cap)
         return UsageText.amount(used, cap.metric) + (cap.metric == .tokens ? " トークン使っています。" : " 使っています。")
     }
 
@@ -163,8 +168,9 @@ struct CapEditor: View {
                         Toggle(isOn: Binding(get: { selection.wrappedValue.contains(item.id) }, set: { isOn in
                             if isOn { selection.wrappedValue.insert(item.id) } else { selection.wrappedValue.remove(item.id) }
                         })) {
-                            Text(item.title).lineLimit(1).truncationMode(.middle)
+                            Text(item.title + (item.isDisabled ? "（定額）" : "")).lineLimit(1).truncationMode(.middle)
                         }
+                        .disabled(item.isDisabled && !selection.wrappedValue.contains(item.id))
                     }
                 }
                 .padding(8)

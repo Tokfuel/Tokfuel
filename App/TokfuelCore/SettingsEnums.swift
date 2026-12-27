@@ -9,7 +9,7 @@ public enum MenuBarValue: String, CaseIterable, Identifiable, Sendable {
     public var label: String {
         switch self {
         case .limit: return "上限の残り"
-        case .cost: return "今日のコスト"
+        case .cost: return "今日のコスト（従量課金）"
         case .tokens: return "今日のトークン"
         case .none: return "アイコンだけ"
         }

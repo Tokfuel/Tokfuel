@@ -75,11 +75,11 @@ public struct UsagePanel: View {
                 filterMenu
                 moreMenu
             }
-            Picker("表示", selection: $store.tab) {
-                ForEach(PanelTab.allCases) { Text($0.label).tag($0) }
+            Picker("表示", selection: Binding(get: { store.currentTab }, set: { store.tab = $0 })) {
+                ForEach(store.tabs) { Text($0.label).tag($0) }
             }
             // 上限は「今どれだけ残っているか」なので、期間を選んでも変わらない。
-            if store.tab != .limits {
+            if store.currentTab != .limits {
                 Picker("期間", selection: $store.range) {
                     ForEach(UsageRange.allCases) { Text($0.label).tag($0) }
                 }
@@ -100,7 +100,7 @@ public struct UsagePanel: View {
             Divider()
             ForEach(store.accounts) { account in
                 Toggle(settings.name(of: account), isOn: Binding(
-                    get: { store.filter.accounts.contains(account.id) },
+                    get: { store.isFiltered && store.isSelected(account) },
                     set: { _ in store.toggleSelection(of: account) }))
             }
         } label: {
@@ -137,7 +137,7 @@ public struct UsagePanel: View {
     @ViewBuilder
     private var content: some View {
         if store.isFiltered { filterNotice }
-        if store.tab == .limits {
+        if store.currentTab == .limits {
             VStack(spacing: 8) {
                 ForEach(store.activeAccounts) { LimitCard(store: store, account: $0) }
                 ForEach(store.idleAccounts) { IdleAccountRow(store: store, account: $0) }
@@ -151,7 +151,7 @@ public struct UsagePanel: View {
     }
 
     private var filterNotice: some View {
-        let names = store.accounts.filter { store.filter.accounts.contains($0.id) }.map(settings.name)
+        let names = store.accounts.filter(store.isSelected).map(settings.name)
         return HStack {
             Text("\(names.joined(separator: "、")) だけを表示中")
                 .lineLimit(1)
@@ -165,7 +165,9 @@ public struct UsagePanel: View {
 
     @ViewBuilder
     private var usage: some View {
-        let rows = store.activeAccounts.filter { store.amount(of: $0).tokens > 0 || store.problem(of: $0) != nil }
+        let rows = store.countedAccounts.filter { store.amount(of: $0).tokens > 0 || store.problem(of: $0) != nil }
+        let flat = store.activeAccounts
+            .filter { store.billing(of: $0) == .subscription }.map(settings.name)
         VStack(alignment: .leading, spacing: 12) {
             summary
             if store.hasUsage, settings.isShown(.chart) { UsageChart(store: store, hovered: $hovered) }
@@ -173,10 +175,16 @@ public struct UsagePanel: View {
                 Text("この期間の利用はありません。").foregroundStyle(.secondary)
             }
             ForEach(rows) { AccountUsageRow(store: store, account: $0) }
+            if store.currentTab == .cost, !flat.isEmpty {
+                Text("定額の \(flat.joined(separator: "、")) は含みません。使った量は「トークン」、残りは「上限」で見られます。")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .panelCard()
         if store.hasUsage {
-            if store.tab == .tokens { section("トークンの内訳") { TokenBreakdown(amount: store.total) } }
+            if store.currentTab == .tokens { section("トークンの内訳") { TokenBreakdown(amount: store.total) } }
             if settings.isShown(.models) { breakdown(.model) }
             if settings.isShown(.projects) { breakdown(.project) }
         }
@@ -187,15 +195,16 @@ public struct UsagePanel: View {
         let total = store.total
         let value = step.map { index in store.series.reduce(0) { $0 + $1.values[index] } }
         let caption = step.map { UsageChart.detail(store.steps[$0], range: store.range) }
-            ?? (store.tab == .cost ? "API 料金に換算した額" : "\(UsageText.amount(total, .cost))（API 料金に換算）")
+            ?? (store.currentTab == .cost ? "従量課金の合計" : "入力と出力の合計")
         return VStack(alignment: .leading, spacing: 2) {
-            Text(value.map { store.tab == .cost ? Money.format($0) : TokenUsage.format(Int($0)) }
+            Text(value.map { store.currentTab == .cost ? Money.format($0) : TokenUsage.format(Int($0)) }
                  ?? UsageText.amount(total, store.metric))
                 .font(.system(size: 28, weight: .semibold))
             Text(caption)
                 .font(.callout)
                 .foregroundStyle(.secondary)
-                .help("定額プランで支払う額ではなく、同じ量を API で使った場合の額です。")
+                .help(store.currentTab == .cost
+                      ? "公開されている API の単価か、エージェント自身の記録による額です。契約ごとの割引は反映しません。" : "")
         }
         .monospacedDigit()
         .lineLimit(1)

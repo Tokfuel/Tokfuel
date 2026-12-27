@@ -72,6 +72,7 @@ UT [`UnitTests/`](App/Tests/UnitTests/)、IT [`IntegrationTests/`](App/Tests/Int
    保存する履歴は集計に要る項目だけにし、会話の内容は保存しない。
 4. **金額を捏造しない**：単価は公式ページの値を [`ModelPricing`](App/TokfuelCore/ModelPricing.swift) に書く。
    表に無いモデルは「—」とし、似た名前の単価で代用しない。取得に失敗したソースを 0 円に見せない。
+   定額プランの利用は金額に換算せず、従量課金の額と足さない。
 5. **新規パッケージ依存の禁止**：Swift 6 / SwiftUI / macOS 14+、標準 SDK のみ。例外は
    オーナー承認済みの `firebase-ios-sdk`（Analytics と Crashlytics 製品のみ、#22）。
 
