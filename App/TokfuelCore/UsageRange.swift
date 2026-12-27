@@ -16,6 +16,7 @@ public enum UsageRange: String, CaseIterable, Identifiable, Sendable {
     }
 
     public var label: String { self == .day ? "24時間" : "\(days)日" }
+    public var shortLabel: String { self == .day ? "24h" : "\(days)日" }
 
     /// 棒 1 本の長さ。1 日だけは時間ごとに分ける。
     private var step: Calendar.Component { self == .day ? .hour : .day }

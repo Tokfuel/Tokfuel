@@ -186,6 +186,56 @@ public struct UsageLedger: Sendable {
         return result.filter { $0.value.contains { $0 > 0 } }
     }
 
+    public func groupedSeries(steps: [Date], end: Date, by grouping: Grouping, topKeys: [String],
+                              otherKey: String, metric: UsageMetric,
+                              _ filter: UsageFilter = .all) -> [String: [Double]] {
+        guard let first = steps.first else { return [:] }
+        let tracked = Set(topKeys)
+        var result: [String: [Double]] = [:]
+        var index = 0
+        for (slot, amount) in slots(in: DateInterval(start: first, end: max(end, first)), filter) {
+            while index < steps.count - 1, slot.hour >= steps[index + 1] { index += 1 }
+            let raw = grouping == .model ? slot.model : slot.project ?? ""
+            let bucket = tracked.contains(raw) ? raw : otherKey
+            result[bucket, default: Array(repeating: 0, count: steps.count)][index] += amount.value(metric)
+        }
+        return result.filter { $0.value.contains { $0 > 0 } }
+    }
+
+    public func tokenKindSeries(steps: [Date], end: Date, _ filter: UsageFilter = .all) -> [String: [Double]] {
+        guard let first = steps.first else { return [:] }
+        var cached = Array(repeating: 0.0, count: steps.count)
+        var written = Array(repeating: 0.0, count: steps.count)
+        var fresh = Array(repeating: 0.0, count: steps.count)
+        var output = Array(repeating: 0.0, count: steps.count)
+        var index = 0
+        for (slot, amount) in slots(in: DateInterval(start: first, end: max(end, first)), filter) {
+            while index < steps.count - 1, slot.hour >= steps[index + 1] { index += 1 }
+            cached[index] += Double(amount.breakdown.cachedInput)
+            written[index] += Double(amount.breakdown.cacheWrite)
+            fresh[index] += Double(amount.breakdown.input)
+            output[index] += Double(amount.breakdown.output)
+        }
+        return [
+            "cached": cached,
+            "write": written,
+            "input": fresh,
+            "output": output
+        ].filter { $0.value.contains { $0 > 0 } }
+    }
+
+    public func heatmap(in interval: DateInterval, metric: UsageMetric,
+                        _ filter: UsageFilter = .all) -> [[Double]] {
+        var grid = Array(repeating: Array(repeating: 0.0, count: 24), count: 7)
+        for (slot, amount) in slots(in: interval, filter) {
+            let parts = calendar.dateComponents([.weekday, .hour], from: slot.hour)
+            let day = ((parts.weekday ?? 2) + 5) % 7
+            let hour = min(max(parts.hour ?? 0, 0), 23)
+            grid[day][hour] += amount.value(metric)
+        }
+        return grid
+    }
+
     public struct Detail: Sendable, Equatable {
         public let day: Date
         public let account: String

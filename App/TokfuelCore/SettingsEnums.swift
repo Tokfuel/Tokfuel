@@ -33,6 +33,35 @@ public enum PanelTab: String, CaseIterable, Identifiable, Sendable {
     public var metric: UsageMetric { self == .tokens ? .tokens : .cost }
 }
 
+public enum UsageChartMode: String, CaseIterable, Identifiable, Sendable {
+    case bars, cumulative, heatmap
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .bars: return "推移"
+        case .cumulative: return "累積"
+        case .heatmap: return "時間帯"
+        }
+    }
+}
+
+public enum UsageBreakdownTab: String, CaseIterable, Identifiable, Sendable {
+    case accounts, models, projects, tokenKinds
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .accounts: return "アカウント"
+        case .models: return "モデル"
+        case .projects: return "プロジェクト"
+        case .tokenKinds: return "内訳"
+        }
+    }
+}
+
 /// 開いた画面に出す部分。使わないものは外せる。
 public enum PanelSection: String, CaseIterable, Identifiable, Sendable {
     case chart, models, projects, caps

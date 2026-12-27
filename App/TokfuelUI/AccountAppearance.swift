@@ -10,6 +10,17 @@ extension UsageStore {
 
     func color(of account: UsageAccount) -> Color { color(of: account.id) }
 
+    func seriesColor(for key: String) -> Color {
+        if key.hasPrefix("account:") {
+            return color(of: String(key.dropFirst("account:".count)))
+        }
+        // オレンジと赤は上限とキャップの警告だけに残すため、モデルやプロジェクトの色分けには寒色と無彩色を使う。
+        let palette = ["#3B82F6", "#8B5CF6", "#14B8A6", "#6366F1", "#808080"]
+        let index = key.hasPrefix("palette:") ? (Int(key.dropFirst("palette:".count)) ?? 4) : 4
+        let hex = palette[min(max(index, 0), palette.count - 1)]
+        return Color(nsColor: NSColor(hex: hex) ?? .secondaryLabelColor)
+    }
+
     private func defaultColor(of id: String) -> String {
         guard let account = detectedAccounts.first(where: { $0.id == id }) else { return "#8A8F98" }
         // 同じエージェントの 2 つ目以降まで同じ色にすると、グラフで個人用と会社用を見分けられない。

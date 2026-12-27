@@ -101,6 +101,30 @@ struct UsageLedgerTests {
         #expect(total.tokens == 4_331)
     }
 
+    @Test func 切り口ごとの推移と時間帯分布を出す() {
+        var first = entry(date(7, 16, 14), 4, model: "m1")
+        first.tokens = TokenUsage(input: 10, cacheRead: 90, output: 20)
+        let second = entry(date(7, 16, 14), 2, model: "m2")
+        let third = entry(date(7, 15, 9), 1, model: "m3")
+        let ledger = ledger([first, second, third])
+        let now = date(7, 16, 15)
+        let steps = UsageRange.week.steps(now: now, calendar: calendar)
+        let end = range(.week, now).end
+        let grouped = ledger.groupedSeries(steps: steps, end: end, by: .model, topKeys: ["m1"],
+                                           otherKey: "other", metric: .cost)
+        #expect(grouped["m1"] == [0, 0, 0, 0, 0, 0, 4])
+        #expect(grouped["other"] == [0, 0, 0, 0, 0, 1, 2])
+
+        let tokenSeries = ledger.tokenKindSeries(steps: steps, end: end)
+        #expect(tokenSeries["cached"]?.last == 90)
+        #expect(tokenSeries["output"]?.last == 20)
+
+        let grid = ledger.heatmap(in: range(.week, now), metric: .cost)
+        // 2026-07-15 は水曜（2）、2026-07-16 は木曜（3）。
+        #expect(grid[2][9] == 1)
+        #expect(grid[3][14] == 6)
+    }
+
     @Test func 書き出しは1日ごとに畳む() {
         let ledger = ledger([entry(date(7, 15, 9), 1), entry(date(7, 15, 10), 2), entry(date(7, 16), nil)])
         let details = ledger.details(in: range(.month, date(7, 16)))

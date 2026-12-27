@@ -62,6 +62,8 @@ jobs:
               panel-cost) echo "使用状況 - コスト" ;;
               panel-cost-dark) echo "使用状況 - コスト（ダーク）" ;;
               panel-tokens) echo "使用状況 - トークン（24 時間）" ;;
+              panel-cumulative) echo "使用状況 - 累積グラフとモデル別" ;;
+              panel-heatmap) echo "使用状況 - 時間帯ヒートマップとプロジェクト別" ;;
               panel-limits) echo "使用状況 - 上限" ;;
               panel-filtered) echo "使用状況 - 会社のアカウントだけ" ;;
               panel-signin) echo "使用状況 - 取得できないとき" ;;
@@ -76,7 +78,7 @@ jobs:
               *) echo "$1" ;;
             esac
           }
-          ORDER=(menubar panel-cost panel-cost-dark panel-tokens panel-limits panel-filtered panel-signin panel-notice panel-empty settings-general settings-accounts settings-caps settings-privacy cap-editor cap-alert)
+          ORDER=(menubar panel-cost panel-cost-dark panel-tokens panel-cumulative panel-heatmap panel-limits panel-filtered panel-signin panel-notice panel-empty settings-general settings-accounts settings-caps settings-privacy cap-editor cap-alert)
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

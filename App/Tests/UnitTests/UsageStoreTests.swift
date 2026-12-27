@@ -263,6 +263,25 @@ struct UsageStoreTests {
         store.selectedAccounts = ["opencode"]
         #expect(store.filterableAccounts.map(\.id) == ["claude", company, "opencode"])
     }
+
+    @Test func 切り口を切り替えるとグラフと一覧が連動する() async {
+        let store = await loadedStore([
+            StubSource(.claude, "enterprise", reading: SourceReading(entries: [
+                entry(.claude, daysAgo: 1, 4, model: "m1"),
+                entry(.claude, 6, model: "m2")
+            ], billing: .metered))
+        ])
+        store.tab = .cost
+        store.breakdownTab = .models
+        #expect(store.chartSeries.map(\.id) == ["m2", "m1"])
+        #expect(store.chartSeries.first?.cumulativeValues.last == 6)
+        #expect(store.breakdownItems().map(\.title) == ["m2", "m1"])
+
+        store.tab = .tokens
+        store.breakdownTab = .tokenKinds
+        #expect(store.breakdownTabs.contains(.tokenKinds))
+        #expect(store.breakdownItems().map(\.id) == ["input"])
+    }
 }
 
 @MainActor
