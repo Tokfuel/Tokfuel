@@ -12,13 +12,20 @@ struct CapSettings: View {
         VStack(alignment: .leading, spacing: 12) {
             List {
                 ForEach(store.capStatuses) { status in
-                    HStack(spacing: 12) {
+                    HStack(spacing: 10) {
                         CapRow(status: status)
                         Button("編集…") { editing = status.cap }
-                        Button("削除", systemImage: "trash") { settings.caps.removeAll { $0.id == status.id } }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.borderless)
-                            .help("\(status.title) を削除")
+                            .accessibilityLabel("\(status.title) を編集")
+                        Button {
+                            settings.caps.removeAll { $0.id == status.id }
+                        } label: {
+                            Image(systemName: "trash")
+                                .frame(width: 26, height: 26)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.borderless)
+                        .help("\(status.title) を削除")
+                        .accessibilityLabel("\(status.title) を削除")
                     }
                     .padding(.vertical, 4)
                 }
@@ -73,6 +80,7 @@ struct CapEditor: View {
         let id: String
         let title: String
         var isDisabled = false
+        var isImplied = false
     }
 
     private var accounts: [Choice] {
@@ -87,7 +95,11 @@ struct CapEditor: View {
         let used = store.ledger.models
         let families = Set(used.compactMap(UsageCap.family)).sorted()
         let known = families + used
-        return (known + cap.models.subtracting(known).sorted()).map { Choice(id: $0, title: UsageStore.modelTitle($0)) }
+        let ids = known + cap.models.subtracting(known).sorted()
+        return ids.map { id in
+            let isImplied = !id.hasSuffix("*") && UsageCap.family(of: id).map(cap.models.contains) == true
+            return Choice(id: id, title: UsageStore.modelTitle(id), isImplied: isImplied)
+        }
     }
 
     var body: some View {
@@ -104,14 +116,23 @@ struct CapEditor: View {
                 .fixedSize()
                 LabeledContent("上限:") {
                     HStack(spacing: 4) {
-                        if cap.metric == .cost { Text(store.settings.limitCurrency.symbol) }
+                        if cap.metric == .cost {
+                            Text(store.settings.limitCurrency.symbol)
+                                .accessibilityHidden(true)
+                        }
                         TextField("上限", value: Binding(get: { cap.amount > 0 ? cap.amount : nil },
                                                        set: { cap.amount = $0 ?? 0 }),
                                   format: .number, prompt: Text(cap.metric == .cost ? "100" : "10,000,000"))
                             .labelsHidden()
                             .multilineTextAlignment(.trailing)
                             .frame(width: 120)
-                        if cap.metric == .tokens { Text("トークン") }
+                            .accessibilityLabel(cap.metric == .cost
+                                                ? "上限額（\(store.settings.limitCurrency.label)）"
+                                                : "上限トークン数")
+                        if cap.metric == .tokens {
+                            Text("トークン")
+                                .accessibilityHidden(true)
+                        }
                     }
                 }
                 Picker("知らせる目安:", selection: $cap.warnPercent) {
@@ -120,8 +141,13 @@ struct CapEditor: View {
                 .fixedSize()
             }
             HStack(alignment: .top, spacing: 14) {
-                choices("アカウント", all: cap.metric == .cost ? "すべて（定額を除く）" : "すべてのアカウント", accounts, selection: $cap.accounts)
-                choices("モデル", all: "すべてのモデル", models, selection: $cap.models)
+                choices("アカウント", all: cap.metric == .cost ? "すべて（定額を除く）" : "すべてのアカウント",
+                        accounts, selection: $cap.accounts)
+                choices("モデル", all: "すべてのモデル", models, selection: $cap.models) { changed, isOn in
+                    guard isOn, changed.hasSuffix("*") else { return }
+                    // 系列全体を選んだら、同じ系列の個別指定は畳んで二重に残さない。
+                    cap.models = cap.models.filter { $0 == changed || UsageCap.family(of: $0) != changed }
+                }
             }
             Text("この期間に \(current)")
                 .foregroundStyle(.secondary)
@@ -141,6 +167,13 @@ struct CapEditor: View {
         }
         .padding(20)
         .frame(width: 500)
+        .onChange(of: cap.metric) { _, metric in
+            if metric == .cost {
+                let flat = Set(store.detectedAccounts.filter { store.billing(of: $0) == .subscription }.map(\.id))
+                cap.accounts.subtract(flat)
+            }
+            if isNew { cap.amount = 0 }
+        }
     }
 
     private var unnamed: UsageCap {
@@ -149,34 +182,43 @@ struct CapEditor: View {
         return cap
     }
 
-    /// 対象を選びながら、どれくらいの上限が妥当かを決められるようにする。
     private var current: String {
         let used = store.amount(for: cap)
         return UsageText.amount(used, cap.metric) + (cap.metric == .tokens ? " トークン使っています。" : " 使っています。")
     }
 
     private func choices(_ title: String, all: String, _ items: [Choice],
-                         selection: Binding<Set<String>>) -> some View {
+                         selection: Binding<Set<String>>,
+                         onToggle: @escaping (String, Bool) -> Void = { _, _ in }) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.headline)
+            Text(title)
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
             ScrollView {
                 VStack(alignment: .leading, spacing: 5) {
                     Toggle(all, isOn: Binding(get: { selection.wrappedValue.isEmpty },
                                               set: { if $0 { selection.wrappedValue = [] } }))
                     Divider()
                     ForEach(items) { item in
-                        Toggle(isOn: Binding(get: { selection.wrappedValue.contains(item.id) }, set: { isOn in
-                            if isOn { selection.wrappedValue.insert(item.id) } else { selection.wrappedValue.remove(item.id) }
-                        })) {
-                            Text(item.title + (item.isDisabled ? "（定額）" : "")).lineLimit(1).truncationMode(.middle)
+                        Toggle(isOn: Binding(
+                            get: { item.isImplied || selection.wrappedValue.contains(item.id) },
+                            set: { isOn in
+                                if isOn { selection.wrappedValue.insert(item.id) } else { selection.wrappedValue.remove(item.id) }
+                                onToggle(item.id, isOn)
+                            }
+                        )) {
+                            Text(item.title + (item.isDisabled ? "（定額）" : ""))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
                         }
-                        .disabled(item.isDisabled && !selection.wrappedValue.contains(item.id))
+                        .disabled(item.isImplied || (item.isDisabled && !selection.wrappedValue.contains(item.id)))
+                        .accessibilityHint(item.isImplied ? "選択中の系列に含まれます" : "")
                     }
                 }
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(height: 150)
+            .frame(height: 156)
             .background(.background)
             .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(.separator) }
         }

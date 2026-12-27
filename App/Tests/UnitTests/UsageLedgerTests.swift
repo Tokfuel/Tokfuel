@@ -50,7 +50,12 @@ struct UsageLedgerTests {
         #expect(rows.map(\.share) == [0.75, 0.25])
         #expect(rows.map(\.account) == ["codex", "claude"])
         #expect(ledger.rows(in: day, by: .project, metric: .tokens).map(\.title) == ["a", "b"])
-        #expect(ledger.rows(in: day, by: .model, metric: .cost).map(\.amount.cost) == [8])
+        let models = ledger.rows(in: day, by: .model, metric: .cost)
+        #expect(models.map(\.amount.cost) == [8])
+        #expect(models[0].orderedShares(by: ["claude", "codex"]) == [
+            .init(account: "claude", fraction: 0.25),
+            .init(account: "codex", fraction: 0.75)
+        ])
     }
 
     @Test func 同じ名前のフォルダは親の名前で見分ける() {

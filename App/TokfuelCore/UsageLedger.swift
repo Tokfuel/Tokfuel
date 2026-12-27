@@ -106,13 +106,29 @@ public struct UsageLedger: Sendable {
         public var label: String { self == .model ? "モデル" : "プロジェクト" }
     }
 
+    public struct Share: Sendable, Equatable {
+        public let account: String
+        public let fraction: Double
+
+        public init(account: String, fraction: Double) {
+            self.account = account
+            self.fraction = fraction
+        }
+    }
+
     public struct Row: Identifiable, Sendable, Equatable {
         public let id: String
         public let title: String
         /// 最も使ったアカウント。色分けに使う。
         public let account: String
+        public let shares: [Share]
         public let amount: Amount
         public let share: Double
+
+        public func orderedShares(by accountOrder: [String]) -> [Share] {
+            let ranks = Dictionary(accountOrder.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+            return shares.sorted { (ranks[$0.account] ?? .max, $0.account) < (ranks[$1.account] ?? .max, $1.account) }
+        }
     }
 
     public func rows(in interval: DateInterval, by grouping: Grouping, metric: UsageMetric,
@@ -127,9 +143,15 @@ public struct UsageLedger: Sendable {
         let total = amounts.values.reduce(0) { $0 + $1.value(metric) }
         let titles = grouping == .project ? Self.projectTitles(Array(amounts.keys)) : [:]
         return amounts.map { key, amount in
-            Row(id: key, title: titles[key] ?? key,
-                account: owners[key]?.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key ?? "",
-                amount: amount, share: total > 0 ? amount.value(metric) / total : 0)
+            let rowValue = amount.value(metric)
+            let parts = (owners[key] ?? [:]).filter { $0.value > 0 }
+            let shares = rowValue > 0
+                ? parts.map { Share(account: $0.key, fraction: $0.value / rowValue) }
+                    .sorted { ($0.fraction, $1.account) > ($1.fraction, $0.account) }
+                : []
+            return Row(id: key, title: titles[key] ?? key,
+                       account: parts.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key ?? "",
+                       shares: shares, amount: amount, share: total > 0 ? rowValue / total : 0)
         }
         .sorted {
             let (left, right) = ($0.amount.value(metric), $1.amount.value(metric))

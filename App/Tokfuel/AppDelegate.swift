@@ -66,7 +66,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             showAbout: { [weak self] in self?.showAbout(nil) }))
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.target = self
-        statusItem.button?.action = #selector(togglePanel)
+        statusItem.button?.action = #selector(handleStatusItemClick)
+        statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
 
         observeChanges()
         updateStatusItem()
@@ -194,6 +195,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    @objc private func handleStatusItemClick() {
+        let event = NSApp.currentEvent
+        let isContextClick = event?.type == .rightMouseUp
+            || (event?.type == .leftMouseUp && event?.modifierFlags.contains(.control) == true)
+        if isContextClick {
+            showStatusItemMenu()
+        } else {
+            togglePanel()
+        }
+    }
+
+    private func showStatusItemMenu() {
+        panel.close()
+        let menu = NSMenu()
+        func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+            let menuItem = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            menuItem.target = self
+            return menuItem
+        }
+        menu.addItem(item("使用状況を開く", #selector(showUsage)))
+        menu.addItem(item("今すぐ更新", #selector(reload), key: "r"))
+        menu.addItem(item("CSV として書き出す…", #selector(exportCSV)))
+        menu.addItem(.separator())
+        menu.addItem(item("設定…", #selector(showSettings), key: ","))
+        menu.addItem(item("フィードバックを送る…", #selector(sendFeedback)))
+        menu.addItem(item("Tokfuel について", #selector(showAbout)))
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Tokfuel を終了", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+
+        // 右クリックのときだけ一時的にメニューを差し込み、普段の左クリックはポップオーバーのままにする。
+        statusItem.menu = menu
+        statusItem.button?.performClick(nil)
+        statusItem.menu = nil
+    }
+
     @objc private func togglePanel() {
         statusItem.button.map { panel.toggle(from: $0) }
     }
@@ -221,6 +257,8 @@ extension AppDelegate: MainMenuActions, NSMenuItemValidation {
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        item.action == #selector(exportCSV) ? store.total.tokens > 0 : true
+        guard item.action == #selector(exportCSV) else { return true }
+        let exportable = store.ledger.total(in: store.interval, store.filter)
+        return exportable.tokens > 0 || exportable.cost > 0
     }
 }

@@ -38,17 +38,17 @@
   Tokfuel lines up the remaining limit of each account: Claude, Codex, Cursor, and more. It turns
   orange at 20% left and red at 5%. You can show today's cost or tokens instead.
 
-- 📊 **Open it to switch between cost, tokens, and limits**
+- 📊 **Open it to switch between limits, cost, and tokens**
 
-  Cost and tokens show bars for the last 24 hours, 7, 30, or 90 days, with breakdowns by account,
-  model, and project. Limits lists what's left of the 5-hour and weekly windows and when they reset.
-  The vertical mark on each limit is where even use would put you; a bar shorter than the mark means
-  you're going too fast.
+  Limits opens first, lining up what's left of the 5-hour and weekly windows, when they reset, and
+  today's use for each account. The vertical mark on each limit is where even use would put you; a
+  bar shorter than the mark means you're going too fast. Cost and tokens show bars for the last
+  24 hours, 7, 30, or 90 days, with breakdowns by account, model, and project.
 
-- 🔎 **Narrow it to just the work account**
+- 🔎 **Narrow it to just the work account in one click**
 
-  The button at the top right picks which accounts to show. It applies to all three screens and is
-  still set the next time you open it.
+  The account buttons across the top pick which accounts to show. Your choice applies to all three
+  screens and is still set the next time you open it.
 
 - 💴 **Never mix flat-rate and pay-as-you-go**
 

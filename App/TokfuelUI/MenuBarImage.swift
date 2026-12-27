@@ -2,10 +2,10 @@ import AppKit
 import TokfuelCore
 import TokfuelStore
 
-/// メニューバーに、アカウントごとの印と値を横に並べる。上限のあるものは値の下に残りの棒を添える。
 public enum MenuBarImage {
     private static let height: CGFloat = 18
     private static let glyphSide: CGFloat = 12
+    private static let warningSide: CGFloat = 9
     private static let gap: CGFloat = 3
     private static let spacing: CGFloat = 9
 
@@ -35,7 +35,10 @@ public enum MenuBarImage {
             return true
         }
         image.isTemplate = isPlain
-        let values = items.map { "\(name($0.account)) \($0.text)" }
+        let values = items.map { item in
+            let state = item.level == .over ? "（残りわずか）" : item.level == .warning ? "（注意）" : ""
+            return "\(name(item.account)) \(item.text)\(state)"
+        }
         let warning = capLevel == .over ? ["キャップを超えています"] : capLevel == .warning ? ["キャップに近づいています"] : []
         image.accessibilityDescription = (["Tokfuel"] + warning + values).joined(separator: "、")
         return image
@@ -74,10 +77,17 @@ public enum MenuBarImage {
         let font = NSFont.monospacedDigitSystemFont(ofSize: item.gauge == nil ? 12 : 10.5, weight: .semibold)
         let text = NSAttributedString(string: item.text, attributes: [.font: font, .foregroundColor: tint])
         let size = text.size()
+        // 色だけに頼らず警告を見分けられるよう、残りが少ない項目には小さな三角印も添える。
+        let alertBadge = item.level == .ok ? nil : NSImage(systemSymbolName: "exclamationmark.triangle.fill",
+                                                           accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: warningSide, weight: .bold)
+                .applying(.init(paletteColors: [tint])))
+        let badgeLead = alertBadge == nil ? 0 : warningSide + 2
         // 桁が変わっても隣のアイコンが動かないよう、割合の幅は 3 桁ぶんで固定する。
-        let textWidth = item.gauge == nil ? size.width
+        let baseWidth = item.gauge == nil ? size.width
             : ceil(("100%" as NSString).size(withAttributes: [.font: font]).width)
-        return Part(width: head + textWidth) { x in
+        let slotWidth = max(baseWidth, badgeLead + ceil(size.width))
+        return Part(width: head + slotWidth) { x in
             glyph.draw(x)
             mark?.draw(at: NSPoint(x: x + glyph.width + 1, y: 3))
             let left = x + head
@@ -85,8 +95,16 @@ public enum MenuBarImage {
                 text.draw(at: NSPoint(x: left, y: (height - size.height) / 2))
                 return
             }
-            text.draw(at: NSPoint(x: left, y: height - size.height + 1))
-            let track = NSRect(x: left, y: 1, width: textWidth, height: 3)
+            let textY = height - size.height + 1
+            if let alertBadge {
+                let badgeSize = alertBadge.size
+                let scale = min(warningSide / max(badgeSize.width, 1), warningSide / max(badgeSize.height, 1), 1)
+                let fitted = NSSize(width: badgeSize.width * scale, height: badgeSize.height * scale)
+                alertBadge.draw(in: NSRect(x: left, y: textY + (size.height - fitted.height) / 2 - 0.5,
+                                           width: fitted.width, height: fitted.height))
+            }
+            text.draw(at: NSPoint(x: left + badgeLead, y: textY))
+            let track = NSRect(x: left, y: 1, width: slotWidth, height: 3)
             tint.withAlphaComponent(0.3).setFill()
             NSBezierPath(roundedRect: track, xRadius: 1.5, yRadius: 1.5).fill()
             tint.setFill()

@@ -44,9 +44,14 @@ public struct UsageEntry: Sendable, Equatable, Codable {
 public protocol UsageSource: Sendable {
     var account: UsageAccount { get }
     var isAvailable: Bool { get }
+    var location: String? { get }
     /// 変化を監視するパス。空ならファイルの変化では更新できない（通信で取るソース）。
     var watchedPaths: [String] { get }
     func load(isUserInitiated: Bool) async -> SourceReading
+}
+
+public extension UsageSource {
+    var location: String? { nil }
 }
 
 public struct SourceReading: Sendable {

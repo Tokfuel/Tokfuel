@@ -44,25 +44,34 @@ public enum ScreenshotRenderer {
 
     public static let screens: [(name: String, render: () throws -> Data)] = [
         ("menubar", { try capture(menuBar()) }),
-        ("panel-cost", { try panel(fixtureStore()) }),
-        ("panel-cost-dark", { try panel(fixtureStore(), dark: true) }),
+        ("panel-cost", {
+            let store = fixtureStore()
+            store.tab = .cost
+            return try panel(store)
+        }),
+        ("panel-cost-dark", {
+            let store = fixtureStore()
+            store.tab = .cost
+            return try panel(store, dark: true)
+        }),
         ("panel-tokens", {
             let store = fixtureStore()
             store.tab = .tokens
             store.range = .day
             return try panel(store)
         }),
-        ("panel-limits", {
-            let store = fixtureStore()
-            store.tab = .limits
-            return try panel(store)
-        }),
+        ("panel-limits", { try panel(fixtureStore()) }),
         ("panel-filtered", {
             let store = fixtureStore()
+            store.tab = .cost
             store.selectedAccounts = [company.id]
             return try panel(store)
         }),
-        ("panel-signin", { try panel(fixtureStore(problem: .credentialsRejected)) }),
+        ("panel-signin", {
+            let store = fixtureStore(problem: .credentialsRejected)
+            store.tab = .cost
+            return try panel(store)
+        }),
         ("panel-notice", { try panel(fixtureStore(showsNotice: true)) }),
         ("panel-empty", { try panel(fixtureStore(isEmpty: true)) }),
         ("settings-general", { try settingsPane(.general) }),
@@ -121,6 +130,7 @@ public enum ScreenshotRenderer {
     private struct FixtureSource: UsageSource {
         let account: UsageAccount
         var reading = SourceReading()
+        var location: String?
         let isAvailable = true
         let watchedPaths: [String] = []
         func load(isUserInitiated: Bool) async -> SourceReading { reading }
@@ -150,12 +160,15 @@ public enum ScreenshotRenderer {
         var sources = isEmpty ? [] : [
             FixtureSource(account: personal, reading: SourceReading(
                 entries: entries[personal.id] ?? [],
-                limits: limits([("5時間", 53, 2.2, 5.0 / 24), ("週", 24, 80, 7)]), plan: "Max", billing: .subscription)),
+                limits: limits([("5時間", 53, 2.2, 5.0 / 24), ("週", 24, 80, 7)]), plan: "Max", billing: .subscription),
+                location: "~/.claude"),
             FixtureSource(account: company, reading: SourceReading(
-                entries: entries[company.id] ?? [], limits: limits([("利用額", 84, 370, 31)]), plan: "Enterprise", billing: .metered)),
+                entries: entries[company.id] ?? [], limits: limits([("利用額", 84, 370, 31)]), plan: "Enterprise", billing: .metered),
+                location: "~/.claude-enterprise"),
             FixtureSource(account: UsageAccount(agent: .codex), reading: SourceReading(
                 entries: entries["codex"] ?? [],
-                limits: limits([("5時間", 12, 3.5, 5.0 / 24), ("週", 38, 60, 7)], age: 3 * 3_600), plan: "Plus", billing: .subscription))
+                limits: limits([("5時間", 12, 3.5, 5.0 / 24), ("週", 38, 60, 7)], age: 3 * 3_600), plan: "Plus", billing: .subscription),
+                location: "~/.codex")
         ]
         if !isEmpty {
             sources.append(FixtureSource(account: UsageAccount(agent: .cursor), reading: SourceReading(
@@ -164,7 +177,7 @@ public enum ScreenshotRenderer {
                 limits: problem == nil ? limits([("月", 41, 400, 31)]) : nil)))
             sources.append(FixtureSource(account: UsageAccount(agent: .opencode), reading: SourceReading(entries: [
                 UsageEntry(timestamp: now.addingTimeInterval(-93 * 86_400), agent: .opencode, model: "gpt-5.6-sol",
-                           reportedCost: 1)])))
+                           reportedCost: 1)]), location: "~/.local/share/opencode"))
         }
         let store = UsageStore(settings: settings, defaults: defaults, sources: sources, now: { now })
         store.refresh()
