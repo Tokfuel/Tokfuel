@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// 100 万トークンあたりの米ドル。
 public struct ModelRate: Sendable, Equatable {
@@ -52,6 +53,16 @@ public enum ModelPricing {
 
     /// 前方一致では探さない。未知の `gpt-5.7` を `gpt-5` の単価で計算するような、もっともらしい誤りを防ぐため。
     public static func canonicalName(_ model: String) -> String {
+        if let known = names.withLock({ $0[model] }) { return known }
+        let name = normalize(model)
+        names.withLock { $0[model] = name }
+        return name
+    }
+
+    /// 履歴 1 件ごとに呼ばれるのにモデルは十数種類しかない。毎回正規表現を組み立てると、10 万件で 6 秒かかる。
+    private static let names = OSAllocatedUnfairLock(initialState: [String: String]())
+
+    private static func normalize(_ model: String) -> String {
         var name = model.lowercased()
         if let slash = name.lastIndex(of: "/") { name = String(name[name.index(after: slash)...]) }
         if let range = name.range(of: "anthropic.") { name = String(name[range.upperBound...]) }

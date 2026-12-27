@@ -27,7 +27,8 @@ actor TranscriptArchive<Parser: TranscriptParser> {
     private var lastSaved = Date.distantPast
 
     static var retention: TimeInterval { 730 * 86_400 }
-    private static var saveInterval: TimeInterval { 60 }
+    /// 全件を書き直すので、使っている間ずっと走ると重い。保存が遅れても、次の起動で続きから読み直せる。
+    private static var saveInterval: TimeInterval { 15 * 60 }
 
     init(storeURL: URL?, fileName: String?) {
         self.storeURL = storeURL
