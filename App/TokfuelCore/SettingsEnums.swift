@@ -18,7 +18,7 @@ public enum MenuBarValue: String, CaseIterable, Identifiable, Sendable {
 
 /// 開いた画面の切り替え。
 public enum PanelTab: String, CaseIterable, Identifiable, Sendable {
-    case cost, tokens, limits
+    case limits, cost, tokens
 
     public var id: String { rawValue }
 

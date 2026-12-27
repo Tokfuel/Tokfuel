@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TokfuelBudget
 import TokfuelCore
 import TokfuelSettings
 import TokfuelStore
@@ -34,6 +35,15 @@ public final class BudgetAlertWindow {
         window.orderFrontRegardless()
         // Dock アイコンを持たないアクセサリアプリなので、実効は通知音と前面化になる。
         NSApp.requestUserAttention(.criticalRequest)
+        // 非アクティブなパネルはフォーカスを奪わないため、VoiceOver には通知で読み上げを求める。
+        NSAccessibility.post(
+            element: window,
+            notification: .announcementRequested,
+            userInfo: [
+                .announcement: BudgetMonitor.headline(for: status),
+                .priority: NSAccessibilityPriorityLevel.high.rawValue
+            ]
+        )
 
         UsageEventLog.shared.log(.alertShown, meta: ["kind": "cap"])
     }
@@ -44,7 +54,7 @@ public final class BudgetAlertWindow {
 
     private func makeWindow(model: Model) -> NSWindow {
         let hosting = NSHostingController(rootView: Host(model: model))
-        let panel = NSPanel(contentViewController: hosting)
+        let panel = DismissiblePanel(contentViewController: hosting)
         panel.styleMask = [.titled, .closable, .fullSizeContentView, .nonactivatingPanel]
         panel.title = "Tokfuel キャップのお知らせ"
         panel.titlebarAppearsTransparent = true
@@ -67,4 +77,8 @@ public final class BudgetAlertWindow {
                             onOpenSettings: { model.onOpenSettings() })
         }
     }
+}
+
+private final class DismissiblePanel: NSPanel {
+    override func cancelOperation(_ sender: Any?) { orderOut(sender) }
 }

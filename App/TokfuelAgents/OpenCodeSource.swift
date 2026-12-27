@@ -18,6 +18,7 @@ public struct OpenCodeSource: UsageSource {
     }
 
     public var isAvailable: Bool { !databases.isEmpty }
+    public var location: String? { (root.path as NSString).abbreviatingWithTildeInPath }
     public var watchedPaths: [String] { [root.path] }
 
     public func load(isUserInitiated: Bool) async -> SourceReading {

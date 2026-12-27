@@ -109,10 +109,13 @@ struct UsageStoreTests {
             StubSource(.claude, reading: SourceReading(entries: [entry(.claude, 50)], billing: .subscription)),
             StubSource(.pi, reading: SourceReading(entries: [entry(.pi, daysAgo: 60, 1)]))
         ], settings: settings)
-        #expect(store.tabs == [.tokens, .limits])
+        #expect(store.tabs == [.limits, .tokens])
+        #expect(store.currentTab == .limits)
+        store.tab = .cost
         #expect(store.currentTab == .tokens)
         #expect(store.total.tokens == 100)
         settings.setBilling(.metered, for: store.accounts[0])
+        #expect(store.tabs == [.limits, .cost, .tokens])
         #expect(store.currentTab == .cost)
         #expect(store.total.cost == 50)
     }
@@ -208,6 +211,7 @@ struct UsageStoreTests {
         ], settings: settings)
         #expect(store.menuBarItems.map(\.text) == ["15%", "90%", "100%"])
         #expect(store.menuBarItems.map(\.level) == [.warning, .ok, .ok])
+        #expect(MenuBarImage.make(store).accessibilityDescription?.contains("Claude 15%（注意）") == true)
         // 同じ印が並ぶときだけ、見分けるための頭文字を付ける。
         #expect(store.menuBarItems.map(\.mark) == [nil, "E", nil])
         settings.showsRemaining = false
@@ -218,6 +222,46 @@ struct UsageStoreTests {
         settings.menuBarValue = .none
         #expect(store.menuBarItems.isEmpty)
         #expect(MenuBarImage.make(store).isTemplate)
+    }
+
+    @Test func 今日の合計と刻みごとの内訳を出す() async {
+        let store = await loadedStore([
+            StubSource(.claude, reading: SourceReading(entries: [entry(.claude, 4), entry(.claude, daysAgo: 2, 10)],
+                                                       billing: .metered)),
+            StubSource(.cursor, reading: SourceReading(entries: [entry(.cursor, 6)], billing: .metered))
+        ])
+        store.tab = .cost
+        #expect(store.total.cost == 20)
+        #expect(store.todayTotal.cost == 10)
+        let lastStep = store.steps.count - 1
+        #expect(store.total(at: lastStep).cost == 10)
+        #expect(store.accounts.map { store.amount(of: $0, at: lastStep).cost } == [4, 6])
+        let twoDaysAgo = store.steps.count - 3
+        #expect(store.total(at: twoDaysAgo).cost == 10)
+        #expect(store.accounts.map { store.amount(of: $0, at: twoDaysAgo).cost } == [10, 0])
+    }
+
+    @Test func 残りが少ない上限は他タブでも警告用に拾う() async {
+        let store = await loadedStore([
+            StubSource(.claude, reading: SourceReading(limits: limits(30))),
+            StubSource(.claude, "enterprise", reading: SourceReading(limits: limits(84))),
+            StubSource(.codex, reading: SourceReading(limits: limits(97)))
+        ])
+        #expect(store.limitWarnings.map(\.account.id) == [company, "codex"])
+        #expect(store.limitWarnings.map(\.level) == [.warning, .over])
+        store.showOnly(store.accounts[1])
+        #expect(store.limitWarnings.map(\.account.id) == [company])
+    }
+
+    @Test func 絞り込み候補は休眠中を隠し選択中は残す() async {
+        let store = await loadedStore([
+            StubSource(.claude, reading: SourceReading(entries: [entry(.claude, 1)])),
+            StubSource(.claude, "enterprise", reading: SourceReading(entries: [entry(.claude, 2)])),
+            StubSource(.opencode, reading: SourceReading(entries: [entry(.opencode, daysAgo: 50, 1)]))
+        ])
+        #expect(store.filterableAccounts.map(\.id) == ["claude", company])
+        store.selectedAccounts = ["opencode"]
+        #expect(store.filterableAccounts.map(\.id) == ["claude", company, "opencode"])
     }
 }
 

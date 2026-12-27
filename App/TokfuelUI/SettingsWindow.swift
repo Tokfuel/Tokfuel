@@ -116,7 +116,7 @@ struct SettingsPaneView: View {
         .formStyle(.columns)
         .padding(.horizontal, pane == .general || pane == .privacy ? 40 : 20)
         .padding(.vertical, 20)
-        .frame(width: 560)
+        .frame(width: 580)
         .fixedSize()
     }
 
@@ -130,6 +130,7 @@ struct SettingsPaneView: View {
         }
         .fixedSize()
         .padding(.top, 8)
+        .accessibilityHint("アカウントごとに 1 つずつ並べます。上限の無いものは今日のコストかトークン、定額のものはコストの代わりに上限の残りを出します。")
         LabeledContent("") {
             SettingsNote("アカウントごとに 1 つずつ並べます。上限の無いものは今日のコストかトークン、定額のものはコストの代わりに上限の残りを出します。")
         }
@@ -153,6 +154,7 @@ struct SettingsPaneView: View {
         }
         .fixedSize()
         .padding(.top, 8)
+        .accessibilityHint("米ドル以外は、1 日 1 回取得する為替レートで換算します。")
         LabeledContent("") {
             SettingsNote("米ドル以外は、1 日 1 回取得する為替レートで換算します。")
         }

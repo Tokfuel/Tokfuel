@@ -8,6 +8,7 @@ public final class UsageStore: ObservableObject {
     @Published public private(set) var ledger = UsageLedger.empty
     @Published private var readings: [String: SourceReading] = [:]
     @Published public private(set) var lastRefresh: Date?
+    @Published public private(set) var isRefreshing = false
 
     @Published public var range: UsageRange { didSet { defaults.set(range.rawValue, forKey: Self.rangeKey) } }
     @Published public var tab: PanelTab { didSet { defaults.set(tab.rawValue, forKey: Self.tabKey) } }
@@ -33,7 +34,8 @@ public final class UsageStore: ObservableObject {
         self.sources = sources
         self.now = now
         range = UsageRange(rawValue: defaults.string(forKey: Self.rangeKey) ?? "") ?? .week
-        tab = PanelTab(rawValue: defaults.string(forKey: Self.tabKey) ?? "") ?? .cost
+        // メニューバーの既定が「上限の残り」なので、開いた直後も同じ切り口から見せる。
+        tab = PanelTab(rawValue: defaults.string(forKey: Self.tabKey) ?? "") ?? .limits
         selectedAccounts = Set(defaults.stringArray(forKey: Self.selectionKey) ?? [])
     }
 
@@ -91,11 +93,20 @@ public final class UsageStore: ObservableObject {
         return accounts.filter { isSelected($0) && !active.contains($0) }
     }
 
+    public var filterableAccounts: [UsageAccount] {
+        accounts.filter { !isIdle($0) || amount(of: $0).tokens > 0 || (isFiltered && isSelected($0)) }
+    }
+
+    public func location(of account: UsageAccount) -> String? {
+        sources.first { $0.account.id == account.id }?.location
+    }
+
     @discardableResult
     public func refresh(isUserInitiated: Bool = false) -> Task<Void, Never> {
         generation += 1
         let generation = generation
         let sources = includedSources
+        if isUserInitiated { isRefreshing = true }
         // 前回の読み込みは止めない。読み取った続きの位置は次に引き継がれるので、捨てると二度手間になる。
         return Task {
             let readings = await withTaskGroup(of: (String, SourceReading).self) { group in
@@ -127,6 +138,7 @@ public final class UsageStore: ObservableObject {
                 return reading
             }
             self.lastRefresh = self.now()
+            self.isRefreshing = false
         }
     }
 
@@ -199,6 +211,22 @@ public final class UsageStore: ObservableObject {
 
     public var total: UsageLedger.Amount { ledger.total(in: interval, countedFilter) }
 
+    public var todayTotal: UsageLedger.Amount {
+        ledger.total(in: UsageCap.Period.day.interval(containing: now()), countedFilter)
+    }
+
+    public func stepInterval(at index: Int) -> DateInterval? {
+        let steps = self.steps
+        guard steps.indices.contains(index) else { return nil }
+        let end = index + 1 < steps.count ? steps[index + 1] : interval.end
+        return DateInterval(start: steps[index], end: max(end, steps[index]))
+    }
+
+    public func total(at stepIndex: Int?) -> UsageLedger.Amount {
+        guard let stepIndex, let slice = stepInterval(at: stepIndex) else { return total }
+        return ledger.total(in: slice, countedFilter)
+    }
+
     public var hasUsage: Bool {
         let shown = total
         return shown.tokens > 0 || shown.cost > 0
@@ -206,6 +234,11 @@ public final class UsageStore: ObservableObject {
 
     public func amount(of account: UsageAccount) -> UsageLedger.Amount {
         ledger.total(in: interval, UsageFilter(accounts: [account.id]))
+    }
+
+    public func amount(of account: UsageAccount, at stepIndex: Int?) -> UsageLedger.Amount {
+        guard let stepIndex, let slice = stepInterval(at: stepIndex) else { return amount(of: account) }
+        return ledger.total(in: slice, UsageFilter(accounts: [account.id]))
     }
 
     public func today(of account: UsageAccount) -> UsageLedger.Amount {
@@ -230,6 +263,23 @@ public final class UsageStore: ObservableObject {
     }
 
     /// 絞り込んでいる間は、ほかのアカウントだけを見張るキャップを出さない。
+    public struct LimitWarning: Identifiable, Equatable {
+        public let account: UsageAccount
+        public let window: LimitStatus.Window
+        public let level: BudgetLevel
+        public var id: String { "\(account.id)|\(window.id)" }
+    }
+
+    public var limitWarnings: [LimitWarning] {
+        let time = now()
+        return activeAccounts.flatMap { account in
+            (limits(of: account)?.windows ?? []).compactMap { window in
+                let level = Self.level(of: window, at: time)
+                return level == .ok ? nil : LimitWarning(account: account, window: window, level: level)
+            }
+        }
+    }
+
     public var visibleCaps: [CapStatus] {
         guard let shown = filter.accounts else { return capStatuses }
         return capStatuses.filter { $0.cap.accounts.isEmpty || !$0.cap.accounts.isDisjoint(with: shown) }

@@ -55,6 +55,7 @@ public struct TranscriptSource: UsageSource {
     }
 
     public var isAvailable: Bool { FileManager.default.fileExists(atPath: root.path) }
+    public var location: String? { (root.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath }
     public var watchedPaths: [String] { [root.path] }
 
     public func load(isUserInitiated: Bool) async -> SourceReading { await read() }

@@ -22,12 +22,13 @@ extension UsageStore {
 }
 
 private extension Agent {
-    /// 先に並びやすい Claude 2 つと Codex、Cursor は、P・D・T 型の見え方でも色差（ΔE00）が 15 を切らない組にしてある。
+    /// 先に並びやすい Claude 2 つと Codex、Cursor は、P・D・T 型の見え方でも色差（ΔE00）が 15 を切らず、
+    /// 明暗どちらのカード背景に対しても非テキストコントラスト比 3:1 以上を保つ組にしてある。
     var colorHex: String {
         switch self {
         case .claude: return "#D97757"
         case .codex: return "#5398E8"
-        case .cursor: return "#727272"
+        case .cursor: return "#808080"
         case .opencode: return "#C9A227"
         case .copilot: return "#BE62BB"
         case .grok: return "#8C6A4F"
