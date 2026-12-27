@@ -58,24 +58,24 @@ jobs:
           # macos ランナーの既定 bash は 3.2（連想配列非対応）なので case で代用する。
           screen_title() {
             case "$1" in
-              menu) echo "メニュー" ;;
-              menu-signin) echo "メニュー - Cursor のサインインが切れた状態" ;;
-              usage-week) echo "使用状況 - 週" ;;
-              usage-week-dark) echo "使用状況 - 週（ダーク）" ;;
-              usage-selected) echo "使用状況 - 表の行を選んだ状態" ;;
-              usage-day) echo "使用状況 - 日" ;;
-              usage-year) echo "使用状況 - 年（モデル別）" ;;
-              usage-signin) echo "使用状況 - Cursor のサインインが切れた状態" ;;
-              usage-empty) echo "使用状況 - まだ利用が無い状態" ;;
+              menubar) echo "メニューバー" ;;
+              panel) echo "使用状況" ;;
+              panel-dark) echo "使用状況 - ダーク" ;;
+              panel-tokens) echo "使用状況 - 今日のトークン" ;;
+              panel-focused) echo "使用状況 - アカウントで絞り込み" ;;
+              panel-signin) echo "使用状況 - 取得できないとき" ;;
+              panel-notice) echo "使用状況 - 統計送信のお知らせ" ;;
+              panel-empty) echo "使用状況 - 履歴なし" ;;
               settings-general) echo "設定 - 一般" ;;
-              settings-budget) echo "設定 - 予算" ;;
-              settings-agents) echo "設定 - エージェント" ;;
+              settings-accounts) echo "設定 - アカウント" ;;
+              settings-caps) echo "設定 - キャップ" ;;
               settings-privacy) echo "設定 - プライバシー" ;;
-              budget-alert) echo "予算アラートのウインドウ" ;;
+              cap-editor) echo "キャップの編集" ;;
+              cap-alert) echo "キャップのお知らせ" ;;
               *) echo "$1" ;;
             esac
           }
-          ORDER=(menu menu-signin usage-week usage-week-dark usage-selected usage-day usage-year usage-signin usage-empty settings-general settings-budget settings-agents settings-privacy budget-alert)
+          ORDER=(menubar panel panel-dark panel-tokens panel-focused panel-signin panel-notice panel-empty settings-general settings-accounts settings-caps settings-privacy cap-editor cap-alert)
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

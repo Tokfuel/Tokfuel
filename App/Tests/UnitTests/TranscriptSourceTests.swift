@@ -121,11 +121,11 @@ struct OtherTranscriptTests {
             "cached_input_tokens":60,"cache_write_input_tokens":10,"output_tokens":20}}}}
             """
         ], to: home.appendingPathComponent(".codex/sessions/2026/07/10/r.jsonl"))
-        let entry = try #require(await entries(.codex(home: home, storage: nil)).first)
+        let entry = try #require(await entries(.codex(directory: home.appendingPathComponent(".codex"), storage: nil)).first)
         #expect(entry.model == "gpt-5.6-terra")
         #expect(entry.project == "/p/app")
         #expect(entry.tokens == TokenUsage(input: 30, cacheRead: 60, cacheWrite: 10, output: 20))
-        #expect(entry.cost != nil)
+        #expect(entry.cost() != nil)
     }
 
     @Test func Piは記録済みの金額を使い0円は単価不明とみなす() async throws {
@@ -154,7 +154,7 @@ struct OtherTranscriptTests {
         """], to: home.appendingPathComponent(".copilot/session-state/s/events.jsonl"))
         let entry = try #require(await entries(.copilot(home: home, storage: nil)).first)
         #expect(entry.reportedCost == nil)
-        #expect(entry.cost == 4)
+        #expect(entry.cost() == 4)
     }
 
     @Test func Grokは欠けたモデル別金額をターン合計から割り振る() async throws {

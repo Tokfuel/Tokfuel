@@ -37,7 +37,7 @@ actor TranscriptArchive<Parser: TranscriptParser> {
         archive = stored.flatMap { $0.version == Archive.currentVersion ? $0 : nil } ?? Archive()
     }
 
-    func entries(under root: URL, now: Date = Date()) -> [UsageEntry] {
+    func read(under root: URL, now: Date = Date()) -> SourceReading {
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey, .fileSizeKey]
         let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: Array(keys))
         while let url = files?.nextObject() as? URL {
@@ -48,7 +48,10 @@ actor TranscriptArchive<Parser: TranscriptParser> {
             update(url, modified: modified, size: UInt64(size))
         }
         saveIfNeeded(now: now)
-        return archive.files.values.flatMap(\.entries)
+        let latest = archive.files.values.filter { $0.parser.limits != nil }
+            .max { ($0.parser.limits?.checkedAt ?? .distantPast) < ($1.parser.limits?.checkedAt ?? .distantPast) }
+        return SourceReading(entries: archive.files.values.flatMap(\.entries),
+                             limits: latest?.parser.limits, plan: latest?.parser.plan)
     }
 
     private func update(_ url: URL, modified: Date, size: UInt64) {

@@ -6,11 +6,20 @@ import Testing
 @testable import TokfuelUI
 
 private struct StubSource: UsageSource {
-    let agent: Agent
+    let account: UsageAccount
     var reading = SourceReading()
     var isAvailable = true
     var watchedPaths: [String] = []
     var onLoad: @Sendable () -> Void = {}
+
+    init(_ agent: Agent, _ suffix: String? = nil, reading: SourceReading = SourceReading(), isAvailable: Bool = true,
+         watchedPaths: [String] = [], onLoad: @escaping @Sendable () -> Void = {}) {
+        account = UsageAccount(agent: agent, suffix: suffix)
+        self.reading = reading
+        self.isAvailable = isAvailable
+        self.watchedPaths = watchedPaths
+        self.onLoad = onLoad
+    }
 
     func load(isUserInitiated: Bool) async -> SourceReading {
         onLoad()
@@ -20,131 +29,163 @@ private struct StubSource: UsageSource {
 
 private let now = Calendar.current.date(from: DateComponents(year: 2026, month: 7, day: 16, hour: 15))!
 
-private func entry(_ agent: Agent, daysAgo: Int = 0, _ cost: Double, project: String = "/p/a") -> UsageEntry {
+private func entry(_ agent: Agent, daysAgo: Int = 0, _ cost: Double?, model: String = "m",
+                   key: String? = nil) -> UsageEntry {
     UsageEntry(timestamp: Calendar.current.date(byAdding: .day, value: -daysAgo, to: now)!,
-               agent: agent, project: project, model: "m", reportedCost: cost)
+               agent: agent, project: "/p/a", model: model, tokens: TokenUsage(input: 100), reportedCost: cost, key: key)
 }
+
+private func limits(_ used: Double..., resetsIn: TimeInterval = 3_600) -> LimitStatus {
+    LimitStatus(windows: used.enumerated().map {
+        .init(id: "\($0)", label: "\($0)", usedPercent: $1, resetsAt: now.addingTimeInterval(resetsIn), duration: 7_200)
+    }, checkedAt: now)
+}
+
+private func scratchDefaults() -> UserDefaults { UserDefaults(suiteName: "tokfuel-tests-\(UUID())")! }
 
 @MainActor
 private func makeSettings(_ prepare: (UserDefaults) -> Void = { _ in }) -> AppSettings {
-    let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
+    let defaults = scratchDefaults()
     prepare(defaults)
     return AppSettings(defaults: defaults)
 }
 
 @MainActor
-private func makeStore(_ sources: [StubSource], settings: AppSettings? = nil) -> UsageStore {
-    UsageStore(settings: settings ?? makeSettings(), defaults: UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!,
-               sources: sources, now: { now })
+private func loadedStore(_ sources: [StubSource], settings: AppSettings? = nil) async -> UsageStore {
+    let store = UsageStore(settings: settings ?? makeSettings(), defaults: scratchDefaults(),
+                           sources: sources, now: { now })
+    await store.refresh().value
+    return store
 }
+
+private let company = "claude:enterprise"
 
 @MainActor
 struct UsageStoreTests {
-    @Test func 全エージェントを合計する() async {
-        let store = makeStore([
-            StubSource(agent: .claude, reading: SourceReading(entries: [entry(.claude, 2), entry(.claude, daysAgo: 1, 9)])),
-            StubSource(agent: .codex, reading: SourceReading(entries: [entry(.codex, 3)]))
+    @Test func アカウントごとに分け合計も出す() async {
+        let store = await loadedStore([
+            StubSource(.claude, reading: SourceReading(entries: [entry(.claude, 2), entry(.claude, daysAgo: 1, 9)])),
+            StubSource(.claude, "enterprise", reading: SourceReading(entries: [entry(.claude, 3)]))
         ])
-        await store.refresh().value
-        #expect(store.todayCost == 5)
-        #expect(store.monthCost == 14)
-        #expect(store.hasLoaded)
+        #expect(store.total.cost == 14)
+        #expect(store.accounts.map { store.amount(of: $0).cost } == [11, 3])
+        #expect(store.accounts.map { store.today(of: $0).cost } == [2, 3])
+        store.focusedAccount = company
+        #expect(store.rows(by: .model).map(\.amount.cost) == [3])
+        #expect(store.series.map(\.id) == [company])
+        #expect(store.total.cost == 14)
     }
 
-    @Test func 外したエージェントは読みに行かず見張りもしない() async {
+    @Test func 二つのフォルダに写った同じ記録は先のアカウントだけに数える() async {
+        let copied = SourceReading(entries: [entry(.claude, 5, key: "x")])
+        let store = await loadedStore([StubSource(.claude, reading: copied),
+                                       StubSource(.claude, "enterprise", reading: copied)])
+        #expect(store.accounts.map { store.amount(of: $0).cost } == [5, 0])
+    }
+
+    @Test func 外したアカウントは読みに行かず見張りもしない() async {
         let settings = makeSettings()
-        settings.setIncluded(false, for: .cursor)
+        settings.setIncluded(false, for: UsageAccount(agent: .cursor))
         let wasRead = Flag()
-        let store = makeStore([
-            StubSource(agent: .claude, reading: SourceReading(entries: [entry(.claude, 2)]), watchedPaths: ["/a"]),
-            StubSource(agent: .cursor, reading: SourceReading(entries: [entry(.cursor, 9)]), watchedPaths: ["/b"]) {
+        let store = await loadedStore([
+            StubSource(.claude, reading: SourceReading(entries: [entry(.claude, 2)]), watchedPaths: ["/a"]),
+            StubSource(.cursor, reading: SourceReading(entries: [entry(.cursor, 9)]), watchedPaths: ["/b"]) {
                 wasRead.set()
             }
         ], settings: settings)
-        await store.refresh().value
-        #expect(store.todayCost == 2)
+        #expect(store.total.cost == 2)
         #expect(!wasRead.value)
         #expect(store.watchedPaths == ["/a"])
-    }
-
-    @Test func 全滅したときだけ金額を不明にする() async {
-        let failed = StubSource(agent: .cursor, reading: SourceReading(problem: .signedOut))
-        let alone = makeStore([failed])
-        #expect(alone.isCostUnknown)
-        await alone.refresh().value
-        #expect(alone.isCostUnknown)
-
-        let mixed = makeStore([failed, StubSource(agent: .claude)])
-        await mixed.refresh().value
-        #expect(!mixed.isCostUnknown)
-        #expect(mixed.problems == [.cursor: .signedOut])
+        #expect(store.detectedAccounts.count == 2)
     }
 
     @Test func 失敗中はいつまでの分かを添える() async {
-        let store = makeStore([StubSource(agent: .cursor, reading: SourceReading(
-            entries: [entry(.cursor, 2)], problem: .signedOut, lastSuccess: now))])
-        await store.refresh().value
-        #expect(store.todayCost == 2)
-        #expect(!store.isCostUnknown)
-        #expect(store.problemDescription(for: .cursor)?.contains("7月16日") == true)
-        #expect(store.problemDescription(for: .claude) == nil)
+        let store = await loadedStore([
+            StubSource(.cursor, reading: SourceReading(entries: [entry(.cursor, 2)], problem: .signedOut, lastSuccess: now)),
+            StubSource(.claude),
+            StubSource(.pi, reading: SourceReading(problem: .unreadable))
+        ])
+        let (cursor, claude, pi) = (store.accounts[0], store.accounts[1], store.accounts[2])
+        #expect(store.total.cost == 2)
+        #expect(store.problemDescription(of: cursor)?.contains("7月16日") == true)
+        #expect(store.problemDescription(of: claude) == nil)
+        #expect([cursor, claude, pi].map(store.isUnknown) == [false, false, true])
     }
 
-    @Test func 棒を選ぶとひとつ細かい期間に入る() async {
-        let store = makeStore([StubSource(agent: .claude, reading: SourceReading(entries: [entry(.claude, daysAgo: 2, 1)]))])
-        await store.refresh().value
-        store.selection = "/p/a"
-        let bar = store.bars.first { $0.cost > 0 }!
-        store.open(bar.interval)
-        #expect(store.period.unit == .day)
-        #expect(store.periodCost == 1)
-        #expect(store.selection == nil)
-        // 1 時間より細かい期間は無い。
-        store.open(store.bars[0].interval)
-        #expect(store.period.unit == .day)
-    }
-
-    @Test func まだ来ていない日には入れない() {
-        let store = makeStore([])
-        let future = store.period.bars.last!
-        store.open(future)
-        #expect(store.period.unit == .week)
-    }
-
-    @Test func メニューのプロジェクトから今日のその行を開く() async {
-        let store = makeStore([StubSource(agent: .claude, reading: SourceReading(
-            entries: [entry(.claude, 1, project: "/p/a"), entry(.claude, 3, project: "/p/b")]))])
-        await store.refresh().value
-        store.grouping = .model
-        #expect(store.topProjectsToday(limit: 1).map(\.title) == ["b"])
-        store.showToday(project: "/p/a")
-        #expect(store.period.unit == .day)
-        #expect(store.grouping == .project)
-        #expect(store.selection == "/p/a")
-    }
-
-    @Test func 記録より前には戻れない() async {
-        let store = makeStore([StubSource(agent: .claude, reading: SourceReading(entries: [entry(.claude, daysAgo: 8, 1)]))])
-        await store.refresh().value
-        #expect(store.canGoBack)
-        store.go(by: -1)
-        #expect(!store.canGoBack)
-        #expect(!store.isCurrentPeriod)
-        store.goToCurrent()
-        #expect(store.isCurrentPeriod)
-    }
-
-    @Test func アイコンは先に底をつく予算を示す() async {
+    @Test func 並び順は設定に従い新しいものは後ろに付く() async {
         let settings = makeSettings()
-        settings.dailyBudgetLimit = 10
-        settings.budgetLimit = 100
-        let store = makeStore([StubSource(agent: .claude, reading: SourceReading(entries: [entry(.claude, 9)]))],
-                              settings: settings)
-        await store.refresh().value
-        #expect(store.tightestBudget?.scope == .day)
-        #expect(store.tightestBudget?.level == .warning)
-        #expect(MenuBarImage.statusItem(for: store.tightestBudget).isTemplate == false)
-        #expect(MenuBarImage.statusItem(for: nil).isTemplate)
+        settings.accountOrder = ["codex", "claude"]
+        let store = await loadedStore([StubSource(.claude), StubSource(.pi), StubSource(.codex)], settings: settings)
+        #expect(store.accounts.map(\.id) == ["codex", "claude", "pi"])
+    }
+
+    @Test func メニューバーは先に尽きる枠を出す() async {
+        let settings = makeSettings()
+        let store = await loadedStore([
+            StubSource(.claude, reading: SourceReading(limits: limits(30, 85))),
+            StubSource(.claude, "enterprise", reading: SourceReading(limits: limits(10))),
+            StubSource(.codex, reading: SourceReading(limits: limits(99, resetsIn: -1)))
+        ], settings: settings)
+        #expect(store.menuBarItems.map(\.text) == ["15%", "90%", "100%"])
+        #expect(store.menuBarItems.map(\.level) == [.warning, .ok, .ok])
+        // 同じ印が並ぶときだけ、見分けるための頭文字を付ける。
+        #expect(store.menuBarItems.map(\.mark) == [nil, "E", nil])
+        settings.showsRemaining = false
+        #expect(store.menuBarItems.first?.text == "85%")
+        settings.setInMenuBar(false, for: UsageAccount(agent: .claude))
+        #expect(store.menuBarItems.map(\.account.id) == [company, "codex"])
+        #expect(store.menuBarItems.map(\.mark) == [nil, nil])
+        settings.menuBarValue = .none
+        #expect(store.menuBarItems.isEmpty)
+        #expect(MenuBarImage.make(store).isTemplate)
+    }
+}
+
+@MainActor
+struct UsageCapTests {
+    private func store(_ caps: [UsageCap]) async -> UsageStore {
+        let settings = makeSettings()
+        settings.caps = caps
+        return await loadedStore([
+            StubSource(.claude, reading: SourceReading(entries: [entry(.claude, 5, model: "claude-opus-5-6")])),
+            StubSource(.claude, "enterprise", reading: SourceReading(entries: [
+                entry(.claude, 40, model: "claude-opus-5-6"), entry(.claude, 7, model: "claude-opus-4-8"),
+                entry(.claude, 20, model: "claude-sonnet-5-6"), entry(.claude, daysAgo: 1, 3, model: "claude-opus-5-6")
+            ]))
+        ], settings: settings)
+    }
+
+    @Test func 指定したアカウントとモデルだけを数える() async {
+        let store = await store([
+            UsageCap(amount: 100), UsageCap(accounts: [company], amount: 100),
+            UsageCap(models: ["claude-opus-5-6"], amount: 100),
+            UsageCap(accounts: [company], models: ["claude-opus*"], amount: 50),
+            UsageCap(accounts: [company], period: .day, metric: .tokens, amount: 1_000)
+        ])
+        #expect(store.capStatuses.map(\.used) == [75, 70, 48, 50, 300])
+        #expect(store.capStatuses.map(\.level) == [.ok, .ok, .ok, .over, .ok])
+        #expect(store.worstCapLevel == .over)
+    }
+
+    @Test func 名前が無ければ対象から付ける() async {
+        let store = await store([
+            UsageCap(amount: 1), UsageCap(accounts: [company], models: ["claude-opus*"], period: .week, amount: 1),
+            UsageCap(name: "会社", amount: 1)
+        ])
+        #expect(store.capStatuses.map(\.title) == ["すべて・1 か月", "Claude Enterprise / Opus 全般・1 週間", "会社"])
+    }
+
+    @Test func 系列の指定は似た名前を巻き込まない() {
+        #expect(UsageCap.family(of: "claude-opus-5-6") == "claude-opus*")
+        #expect(UsageCap.family(of: "gpt-5.6-sol") == nil)
+    }
+
+    @Test func 単価不明の利用があれば伝える() async {
+        let settings = makeSettings()
+        settings.caps = [UsageCap(amount: 10), UsageCap(metric: .tokens, amount: 10)]
+        let store = await loadedStore([StubSource(.claude, reading: SourceReading(entries: [entry(.claude, nil)]))],
+                                      settings: settings)
+        #expect(store.capStatuses.map(\.hasUnpriced) == [true, false])
     }
 }
 
@@ -157,90 +198,106 @@ private final class Flag: @unchecked Sendable {
 
 @MainActor
 struct AppSettingsTests {
-    @Test func 新しいエージェントは設定しなくても数に入る() {
-        #expect(Agent.allCases.allSatisfy(makeSettings().isIncluded))
-    }
-
     @Test(arguments: [("claudeOnly", Agent.claude), ("cursorOnly", .cursor), ("codexOnly", .codex)])
     func 旧設定の単独表示を引き継ぐ(mode: String, agent: Agent) {
         let settings = makeSettings { $0.set(mode, forKey: "costSourceMode") }
-        #expect(Agent.allCases.filter(settings.isIncluded) == [agent])
+        #expect(Agent.allCases.filter { settings.isIncluded(UsageAccount(agent: $0)) } == [agent])
     }
 
     @Test func 旧メニューバー設定を引き継ぐ() {
-        #expect(makeSettings().menuBarValue == .today)
-        #expect(makeSettings { $0.set("month", forKey: "menuBarMetric") }.menuBarValue == .month)
+        #expect(makeSettings().menuBarValue == .limit)
         #expect(makeSettings { $0.set("iconOnly", forKey: "menuBarRepresentation") }.menuBarValue == .none)
     }
 
     @Test func 初回起動は一度だけ() {
-        let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
+        let defaults = scratchDefaults()
         #expect(AppSettings(defaults: defaults).isFirstLaunch)
         #expect(!AppSettings(defaults: defaults).isFirstLaunch)
     }
 
-    @Test func 外したエージェントを永続化する() {
-        let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
-        AppSettings(defaults: defaults).setIncluded(false, for: .pi)
-        #expect(AppSettings(defaults: defaults).excludedAgents == [.pi])
+    /// 既定では送るが、以前に断った人の答えは変えない。
+    @Test func 統計は既定で送り以前の拒否は守る() {
+        #expect(makeSettings().analyticsConsent)
+        #expect(makeSettings().needsAnalyticsNotice)
+        let declined = makeSettings { $0.set(false, forKey: "analyticsConsent") }
+        #expect(!declined.analyticsConsent)
+        #expect(!declined.needsAnalyticsNotice)
+    }
+
+    @Test func 統計のお知らせは一度だけ出す() {
+        let defaults = scratchDefaults()
+        AppSettings(defaults: defaults).acknowledgeAnalyticsNotice()
+        #expect(!AppSettings(defaults: defaults).needsAnalyticsNotice)
+    }
+
+    @Test func アカウントの設定を永続化する() {
+        let defaults = scratchDefaults()
+        let account = UsageAccount(agent: .claude, suffix: "enterprise")
+        let settings = AppSettings(defaults: defaults)
+        settings.setIncluded(false, for: account)
+        settings.setInMenuBar(false, for: account)
+        settings.setName(" 会社 ", for: account)
+        settings.addFolder("/x/codex", agent: .codex)
+        settings.caps = [UsageCap(name: "c", accounts: [account.id], models: ["claude-opus*"], amount: 5)]
+        let restored = AppSettings(defaults: defaults)
+        #expect(!restored.isIncluded(account))
+        #expect(restored.isIncluded(UsageAccount(agent: .claude)))
+        #expect(!restored.isInMenuBar(account))
+        #expect(restored.name(of: account) == "会社")
+        #expect(restored.extraFolders == ["/x/codex": .codex])
+        #expect(restored.caps == settings.caps)
+        restored.setName("", for: account)
+        #expect(restored.name(of: account) == "Claude Enterprise")
+    }
+
+    @Test func 以前の上限と場所を引き継ぐ() {
+        let settings = makeSettings {
+            $0.set(20.0, forKey: "dailyBudgetLimit")
+            $0.set(300.0, forKey: "budgetLimit")
+            $0.set(90, forKey: "budgetWarnPercent")
+            $0.set("/x/claude", forKey: "claudeDirectory")
+        }
+        #expect(settings.caps.map(\.period) == [.day, .month])
+        #expect(settings.caps.map(\.amount) == [20, 300])
+        #expect(settings.caps.map(\.warnPercent) == [90, 90])
+        #expect(settings.extraFolders == ["/x/claude": .claude])
     }
 
     /// 円で決めた上限が、レートの更新だけで勝手に動かないこと。
     @Test func 円の上限はレート更新後も変わらない() {
-        let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
+        let defaults = scratchDefaults()
         defaults.set(150.0, forKey: Money.rateKey(for: .jpy))
         let settings = AppSettings(defaults: defaults)
-        settings.budgetLimit = 30
+        settings.caps = [UsageCap(amount: 30), UsageCap(metric: .tokens, amount: 30)]
         settings.displayCurrency = .jpy
-        #expect(settings.budgetLimit == 4500)
+        #expect(settings.caps.map(\.amount) == [4500, 30])
         defaults.set(151.2, forKey: Money.rateKey(for: .jpy))
-        #expect(settings.budgetLimit == 4500)
-        #expect(settings.budgetLimitUSD == 4500 / 151.2)
+        #expect(settings.caps[0].amount == 4500)
+        #expect(settings.usd(4500) == 4500 / 151.2)
     }
 
     /// 換算できないまま通貨だけ変えると、30 ドルの上限が 30 円になり、すぐに超過と判定される。
     @Test func レートが届くまで上限は元の通貨のまま扱う() {
-        let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
+        let defaults = scratchDefaults()
         let settings = AppSettings(defaults: defaults)
-        settings.budgetLimit = 30
+        settings.caps = [UsageCap(amount: 30)]
         settings.displayCurrency = .eur
         #expect(settings.limitCurrency == .usd)
-        #expect(settings.budgetLimitUSD == 30)
+        #expect(settings.usd(30) == 30)
 
         defaults.set(0.9, forKey: Money.rateKey(for: .eur))
         settings.convertLimits()
         #expect(settings.limitCurrency == .eur)
-        #expect(settings.budgetLimit == 27)
-    }
-
-    @Test func 米ドルを挟まない切り替えも換算する() {
-        let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
-        defaults.set(150.0, forKey: Money.rateKey(for: .jpy))
-        defaults.set(0.9, forKey: Money.rateKey(for: .eur))
-        let settings = AppSettings(defaults: defaults)
-        settings.displayCurrency = .jpy
-        settings.budgetLimit = 1500
-        settings.displayCurrency = .eur
-        #expect(settings.budgetLimit == 9)
-    }
-
-    @Test func 換算済みの旧上限はそのまま使う() {
-        let settings = makeSettings {
-            $0.set("jpy", forKey: Money.currencyKey)
-            $0.set(150.0, forKey: Money.rateKey(for: .jpy))
-            $0.set(4500.0, forKey: "budgetLimit")
-            $0.set(true, forKey: "budgetLimitCurrencyMigrated")
-        }
-        #expect(settings.budgetLimit == 4500)
+        #expect(settings.caps[0].amount == 27)
     }
 
     @Test func ドルで保存された旧上限を一度だけ円に直す() {
-        let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
+        let defaults = scratchDefaults()
         defaults.set(DisplayCurrency.jpy.rawValue, forKey: Money.currencyKey)
         defaults.set(150.0, forKey: Money.rateKey(for: .jpy))
         defaults.set(10.0, forKey: "budgetLimit")
-        #expect(AppSettings(defaults: defaults).budgetLimit == 1500)
-        #expect(AppSettings(defaults: defaults).budgetLimit == 1500)
+        #expect(AppSettings(defaults: defaults).caps.map(\.amount) == [1500])
+        #expect(AppSettings(defaults: defaults).caps.map(\.amount) == [1500])
     }
 }
 
@@ -248,13 +305,13 @@ struct CSVExportTests {
     @Test func 明細を1行ずつ書き出し数式を無害にする() {
         let day = LocalDay.date(from: "2026-07-16")!
         let csv = CSVExport.csv([
-            .init(day: day, agent: .claude, project: "/p/a,b", model: "m", cost: 1.5, tokens: 10),
-            .init(day: day, agent: .codex, project: nil, model: "=cmd()", cost: nil, tokens: 2)
-        ])
+            .init(day: day, account: "claude", project: "/p/a,b", model: "m", amount: .init(cost: 1.5, tokens: 10)),
+            .init(day: day, account: "codex", project: nil, model: "=cmd()", amount: .init(tokens: 2, hasUnpriced: true))
+        ]) { $0.uppercased() }
         #expect(csv == """
-        date,agent,project,model,cost_usd,tokens
-        2026-07-16,Claude Code,"/p/a,b",m,1.500000,10
-        2026-07-16,Codex,,'=cmd(),,2
+        date,account,project,model,cost_usd,tokens
+        2026-07-16,CLAUDE,"/p/a,b",m,1.500000,10
+        2026-07-16,CODEX,,'=cmd(),,2
 
         """)
     }
@@ -268,15 +325,23 @@ struct TextFormatTests {
     }
 
     @Test func ごく小さい割合を0パーセントと書かない() {
-        #expect(CostText.percent(0.004) == "1% 未満")
-        #expect(CostText.percent(0) == "0%")
-        #expect(CostText.percent(0.256) == "26%")
+        #expect(UsageText.percent(0.004) == "1% 未満")
+        #expect(UsageText.percent(0) == "0%")
+        #expect(UsageText.percent(0.256) == "26%")
+    }
+
+    @Test func 残り時間は大きい単位から二つまで() {
+        #expect(UsageText.duration(20) == "1分")
+        #expect(UsageText.duration(2 * 3_600 + 10 * 60) == "2時間10分")
+        #expect(UsageText.duration(3 * 86_400 + 8 * 3_600 + 60) == "3日8時間")
+        #expect(UsageText.duration(3_600) == "1時間")
     }
 
     @Test func 端数のある目盛りは丸めない() {
-        #expect(UsageChart.axisLabel(0.5, currency: .usd, rate: 0) == "$0.50")
-        #expect(UsageChart.axisLabel(10, currency: .usd, rate: 0) == "$10")
-        #expect(UsageChart.axisLabel(500, currency: .jpy, rate: 150) == "¥500")
+        #expect(UsageText.axis(0.5, metric: .cost, currency: .usd, rate: 0) == "$0.50")
+        #expect(UsageText.axis(10, metric: .cost, currency: .usd, rate: 0) == "$10")
+        #expect(UsageText.axis(500, metric: .cost, currency: .jpy, rate: 150) == "¥500")
+        #expect(UsageText.axis(1_500_000, metric: .tokens, currency: .jpy, rate: 150) == "1.5M")
     }
 }
 

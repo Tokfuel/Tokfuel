@@ -90,7 +90,7 @@ struct TestingJA: StaticPage {
 
             Text("Budget / Settings / その他").fontWeight(.bold)
             List {
-                ListItem { Text("BudgetMonitor — 月次・日次しきい値と一度きりの通知") }
+                ListItem { Text("BudgetMonitor — キャップごとのしきい値と一度きりの通知") }
                 ListItem { Text("AppSettings — UserDefaults ベースの設定") }
                 ListItem { Text("CSVExport — 端末上だけの CSV 書き出し") }
                 ListItem { Text("UpdateChecker — Releases ポーリングとダウンロード境界") }

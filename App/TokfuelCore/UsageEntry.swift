@@ -4,6 +4,8 @@ import Foundation
 public struct UsageEntry: Sendable, Equatable, Codable {
     public var timestamp: Date
     public var agent: Agent
+    /// どのアカウント（設定フォルダ）の利用か。読み取り元が付けるので、保存はしない。
+    public var account = ""
     /// 作業ディレクトリの絶対パス。記録しないエージェントもある。
     public var project: String?
     public var model: String
@@ -33,13 +35,14 @@ public struct UsageEntry: Sendable, Equatable, Codable {
     }
 
     /// nil は「単価が分からない」。0 円とは区別する。
-    public var cost: Double? {
-        reportedCost ?? ModelPricing.cost(model: model, tokens: tokens, isFast: isFast)
+    public func cost(extraRates: [String: ModelRate] = [:]) -> Double? {
+        reportedCost
+            ?? ModelPricing.cost(model: model, tokens: tokens, isFast: isFast, extraRates: extraRates)
     }
 }
 
 public protocol UsageSource: Sendable {
-    var agent: Agent { get }
+    var account: UsageAccount { get }
     var isAvailable: Bool { get }
     /// 変化を監視するパス。空ならファイルの変化では更新できない（通信で取るソース）。
     var watchedPaths: [String] { get }
@@ -51,11 +54,20 @@ public struct SourceReading: Sendable {
     public var problem: SourceProblem?
     /// 取得に失敗しているとき、`entries` がいつの時点のものか。
     public var lastSuccess: Date?
+    public var limits: LimitStatus?
+    /// 契約の種類（Pro、Enterprise など）。
+    public var plan: String?
+    /// 単価表にまだ無いモデルのために、エージェント自身が持っている単価。
+    public var rates: [String: ModelRate] = [:]
 
-    public init(entries: [UsageEntry] = [], problem: SourceProblem? = nil, lastSuccess: Date? = nil) {
+    public init(entries: [UsageEntry] = [], problem: SourceProblem? = nil, lastSuccess: Date? = nil,
+                limits: LimitStatus? = nil, plan: String? = nil, rates: [String: ModelRate] = [:]) {
         self.entries = entries
         self.problem = problem
         self.lastSuccess = lastSuccess
+        self.limits = limits
+        self.plan = plan
+        self.rates = rates
     }
 }
 

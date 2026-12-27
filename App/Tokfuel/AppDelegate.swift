@@ -15,20 +15,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let settings: AppSettings
     private let store: UsageStore
     private let updater = UpdateChecker.shared
+    private var folders: [AccountFolder]
     private var statusItem: NSStatusItem!
-    private var statusMenu: StatusMenu!
-    private var usageWindow: NSWindow?
+    private var panel: PanelController!
     private var settingsWindow: SettingsWindowController?
     private var watcher: PathWatcher?
     private var timer: Timer?
     private var cancellables = Set<AnyCancellable>()
 
-    /// 通信で取るソース（Cursor）と「いつものこの時刻」の比較のためだけの間隔。履歴ファイルは変化を監視する。
+    /// 通信で取るソース（Cursor）と、時間が経つと変わる残りの表示のための間隔。履歴ファイルは変化を監視する。
     private static let refreshInterval: TimeInterval = 10 * 60
 
     override init() {
         settings = .shared
-        store = UsageStore(settings: settings, sources: Self.makeSources(settings))
+        folders = Self.discoverFolders(settings)
+        store = UsageStore(settings: settings, sources: Self.makeSources(folders))
         super.init()
         UsageEventLog.analyticsTracker = { event, meta in
             Task { @MainActor in AnalyticsService.shared.track(event, meta: meta) }
@@ -36,12 +37,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         settings.onAnalyticsConsentChange = { AnalyticsService.shared.applyAnalyticsConsent($0) }
     }
 
-    private static func makeSources(_ settings: AppSettings) -> [any UsageSource] {
+    private static func discoverFolders(_ settings: AppSettings) -> [AccountFolder] {
+        AccountFolder.discover(home: FileManager.default.homeDirectoryForCurrentUser, extra: settings.extraFolders)
+    }
+
+    private static func makeSources(_ folders: [AccountFolder]) -> [any UsageSource] {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let storage = UsageHistoryStorage.directory
-        return [
-            TranscriptSource.claude(directory: settings.claudeDirectoryURL, storage: storage),
-            TranscriptSource.codex(home: home, storage: storage),
+        return folders.map { $0.source(storage: storage) } + [
             CursorSource(storage: storage),
             OpenCodeSource(home: home),
             TranscriptSource.copilot(home: home, storage: storage),
@@ -54,14 +57,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.setActivationPolicy(.accessory)
         NSApp.mainMenu = MainMenu.make(target: self)
         settings.syncLoginItem()
+        // 手元のビルドは何も送らないので、送ると伝えると嘘になる。
+        if !RemoteDiagnosticsPolicy.isDistributionBuild { settings.acknowledgeAnalyticsNotice() }
 
-        statusMenu = StatusMenu(
-            store: store, updater: updater,
-            onOpenUsage: { [weak self] in self?.showToday(project: $0) },
-            onOpenSettings: { [weak self] in self?.showSettings(nil) })
+        panel = PanelController(store: store, updater: updater, actions: PanelActions(
+            openSettings: { [weak self] in self?.open($0) },
+            exportCSV: { [weak self] in self?.exportCSV(nil) },
+            showAbout: { [weak self] in self?.showAbout(nil) }))
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.imagePosition = .imageLeading
-        statusItem.menu = statusMenu.menu
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(togglePanel)
 
         observeChanges()
         updateStatusItem()
@@ -69,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         store.refresh()
         timer = Timer.scheduledTimer(withTimeInterval: Self.refreshInterval, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                self?.store.refresh()
+                self?.refreshAll()
                 // 常駐したまま日をまたぐので、起動時だけでなくここでもその日のレートを取る。
                 if await ExchangeRateService.refreshIfNeeded() { self?.store.objectWillChange.send() }
             }
@@ -78,10 +83,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         updater.startPeriodicChecks()
         AnalyticsService.shared.start()
 
-        if settings.isFirstLaunch { showUsage(nil) }
-        #if DEBUG
-        if CommandLine.arguments.contains("--show-usage") { showUsage(nil) }
-        #endif
+        // 起動直後は項目の位置が決まっておらず、吹き出しが画面の隅に出てしまう。
+        if settings.isFirstLaunch {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.showUsage(nil) }
+        }
     }
 
     /// メニューバーのアイコンは、場所が足りないとシステムに隠される。アプリを開き直せば必ず画面が出るようにする。
@@ -93,21 +98,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     private func observeChanges() {
-        store.objectWillChange
-            .receive(on: RunLoop.main)
+        // どの設定もメニューバーの見た目かキャップの判定に効くので、まとめて受ける。変更前に届くため一拍置く。
+        store.objectWillChange.merge(with: settings.objectWillChange)
+            .debounce(for: .milliseconds(50), scheduler: RunLoop.main)
             .sink { [weak self] in
                 self?.updateStatusItem()
-                self?.notifyBudget()
+                self?.notifyCaps()
             }
             .store(in: &cancellables)
-        settings.$excludedAgents.dropFirst()
+        settings.$excludedAccounts.dropFirst()
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.watch()
                 self?.store.refresh()
             }
             .store(in: &cancellables)
-        settings.$claudeDirectory.dropFirst()
+        settings.$extraFolders.dropFirst()
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.reloadSources() }
             .store(in: &cancellables)
@@ -121,32 +127,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
             }
             .store(in: &cancellables)
-        Publishers.Merge3(settings.$budgetLimit.dropFirst().map { _ in () },
-                          settings.$dailyBudgetLimit.dropFirst().map { _ in () },
-                          settings.$budgetWarnPercent.dropFirst().map { _ in () })
+        settings.$caps.dropFirst()
             .receive(on: RunLoop.main)
-            .sink { [weak self] in
-                guard let self else { return }
-                if store.tightestBudget != nil { BudgetMonitor.requestAuthorizationIfNeeded() }
-                store.objectWillChange.send()
-            }
-            .store(in: &cancellables)
-        settings.$menuBarValue.dropFirst()
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.updateStatusItem() }
+            .sink { if !$0.isEmpty { BudgetMonitor.requestAuthorizationIfNeeded() } }
             .store(in: &cancellables)
 
-        let center = NotificationCenter.default
-        center.publisher(for: .NSCalendarDayChanged)
+        NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
+            .merge(with: NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification))
             .receive(on: RunLoop.main)
-            .sink { [weak self] _ in
-                self?.store.followDayChange()
-                self?.store.refresh()
-            }
-            .store(in: &cancellables)
-        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.store.refresh() }
+            .sink { [weak self] _ in self?.refreshAll() }
             .store(in: &cancellables)
     }
 
@@ -156,68 +145,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    /// 使っている間に増えた設定フォルダも、開き直さずに拾う。
+    private func refreshAll() {
+        if Self.discoverFolders(settings) == folders { store.refresh() } else { reloadSources() }
+    }
+
     private func reloadSources() {
-        store.replaceSources(Self.makeSources(settings))
+        folders = Self.discoverFolders(settings)
+        store.replaceSources(Self.makeSources(folders))
         watch()
     }
 
     private func updateStatusItem() {
         guard let button = statusItem?.button else { return }
-        button.image = MenuBarImage.statusItem(for: store.tightestBudget)
-        let cost: Double?
-        switch settings.menuBarValue {
-        case .none: cost = nil
-        case .today: cost = store.todayCost
-        case .month: cost = store.monthCost
-        }
-        // 桁が変わらない限り幅を保ち、隣のアイコンを揺らさない。
-        button.font = .monospacedDigitSystemFont(ofSize: 0, weight: .regular)
-        button.title = cost.flatMap { store.isCostUnknown ? nil : Money.format($0) } ?? ""
+        button.image = MenuBarImage.make(store)
         button.toolTip = button.image?.accessibilityDescription
     }
 
-    private func notifyBudget() {
+    private func notifyCaps() {
         guard store.hasLoaded else { return }
-        let budgets: [(BudgetStatus?, BudgetMonitor.Kind, String)] = [
-            (store.dailyBudget, .daily, BudgetMonitor.dailyPeriodKey()),
-            (store.monthlyBudget, .monthly, BudgetMonitor.monthlyPeriodKey())
-        ]
-        for case let (budget?, kind, key) in budgets {
-            if let content = BudgetMonitor.notifyIfNeeded(
-                kind: kind, level: budget.level, spend: budget.spend, limit: budget.limit,
-                periodKey: key, style: settings.budgetAlertStyle,
-                playsSound: settings.playsBudgetSound) {
-                BudgetAlertWindow.shared.show(content) { [weak self] in self?.open(.budget) }
-            }
+        for status in store.capStatuses where BudgetMonitor.notifyIfNeeded(
+            status, style: settings.budgetAlertStyle, playsSound: settings.playsBudgetSound) {
+            BudgetAlertWindow.shared.show(status) { [weak self] in self?.open(.caps) }
         }
     }
 
-    private func present(_ window: NSWindow?) {
-        // ウインドウがある間だけ普通のアプリとして振る舞い、メニューバーとキーボード操作を使えるようにする。
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
-    }
-
-    func windowWillClose(_ notification: Notification) {
-        let closing = notification.object as? NSWindow
-        let remaining = [usageWindow, settingsWindow?.window].compactMap { $0 }
-            .filter { $0 !== closing && ($0.isVisible || $0.isMiniaturized) }
-        if remaining.isEmpty { NSApp.setActivationPolicy(.accessory) }
-    }
-
-    private func showToday(project: UsageLedger.Row.ID?) {
-        if project != nil { store.showToday(project: project) }
-        showUsage(nil)
-    }
+    func windowWillClose(_ notification: Notification) { NSApp.setActivationPolicy(.accessory) }
 
     private func open(_ pane: SettingsWindowController.Pane?) {
+        panel.close()
         if settingsWindow == nil {
             settingsWindow = SettingsWindowController(store: store) { [weak self] in self?.deleteHistory() }
             settingsWindow?.window?.delegate = self
         }
+        // 設定を開いている間だけ普通のアプリとして振る舞い、メニューバーとキーボード操作を使えるようにする。
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.show(pane)
-        present(settingsWindow?.window)
         UsageEventLog.shared.log(.settingsOpen)
     }
 
@@ -229,18 +193,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             NSAlert(error: error).runModal()
         }
     }
+
+    @objc private func togglePanel() {
+        statusItem.button.map { panel.toggle(from: $0) }
+    }
 }
 
 extension AppDelegate: MainMenuActions, NSMenuItemValidation {
-    @objc func showUsage(_ sender: Any?) {
-        if usageWindow == nil {
-            usageWindow = UsageWindow.make(store: store)
-            usageWindow?.delegate = self
-        }
-        present(usageWindow)
-        UsageEventLog.shared.log(.windowOpen)
-    }
-
+    @objc func showUsage(_ sender: Any?) { panel.show(from: statusItem.button) }
     @objc func showSettings(_ sender: Any?) { open(nil) }
 
     @objc func showAbout(_ sender: Any?) {
@@ -251,31 +211,14 @@ extension AppDelegate: MainMenuActions, NSMenuItemValidation {
                          .foregroundColor: NSColor.secondaryLabelColor])])
     }
 
-    @objc func exportCSV(_ sender: Any?) { CSVExport.run(store: store, window: usageWindow) }
+    @objc func exportCSV(_ sender: Any?) { CSVExport.run(store: store) }
     @objc func reload(_ sender: Any?) { store.refresh(isUserInitiated: true) }
-    @objc func goBack(_ sender: Any?) { store.go(by: -1) }
-    @objc func goForward(_ sender: Any?) { store.go(by: 1) }
-    @objc func goToCurrent(_ sender: Any?) { store.goToCurrent() }
-
-    @objc func showUnit(_ sender: NSMenuItem) {
-        guard UsagePeriod.Unit.allCases.indices.contains(sender.tag) else { return }
-        store.show(UsagePeriod.Unit.allCases[sender.tag])
-    }
 
     @objc func openHelp(_ sender: Any?) {
         URL(string: "https://tokfuel.github.io/Tokfuel/ja/docs/usage").map { _ = NSWorkspace.shared.open($0) }
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        let isViewing = usageWindow?.isKeyWindow == true
-        switch item.action {
-        case #selector(exportCSV): return isViewing && !store.rows.isEmpty
-        case #selector(goBack): return isViewing && store.canGoBack
-        case #selector(goForward), #selector(goToCurrent): return isViewing && !store.isCurrentPeriod
-        case #selector(showUnit):
-            item.state = UsagePeriod.Unit.allCases.firstIndex(of: store.period.unit) == item.tag ? .on : .off
-            return isViewing
-        default: return true
-        }
+        item.action == #selector(exportCSV) ? store.total.tokens > 0 : true
     }
 }

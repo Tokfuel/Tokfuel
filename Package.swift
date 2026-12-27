@@ -32,7 +32,7 @@ let package = Package(
         ),
         .target(
             name: "TokfuelBudget",
-            dependencies: ["TokfuelCore", "TokfuelSettings"],
+            dependencies: ["TokfuelCore", "TokfuelSettings", "TokfuelStore"],
             path: "App/TokfuelBudget"
         ),
         .target(

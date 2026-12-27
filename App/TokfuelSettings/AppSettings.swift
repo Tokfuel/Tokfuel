@@ -22,15 +22,74 @@ public final class AppSettings: ObservableObject {
         didSet { persist(menuBarValue.rawValue, forKey: Keys.menuBarValue) }
     }
 
-    /// 有効ではなく「外したもの」を持つ。あとから入れたエージェントが、設定を開かなくても数に入るように。
-    @Published public private(set) var excludedAgents: Set<Agent> {
-        didSet { persist(excludedAgents.map(\.rawValue).sorted(), forKey: Keys.excludedAgents) }
+    @Published public var showsRemaining: Bool {
+        didSet { persist(showsRemaining, forKey: Keys.showsRemaining) }
     }
 
-    public func isIncluded(_ agent: Agent) -> Bool { !excludedAgents.contains(agent) }
+    /// 有効ではなく「外したもの」を持つ。あとから入れたエージェントが、設定を開かなくても数に入るように。
+    @Published public private(set) var excludedAccounts: Set<String> {
+        didSet { persist(excludedAccounts.sorted(), forKey: Keys.excludedAccounts) }
+    }
 
-    public func setIncluded(_ included: Bool, for agent: Agent) {
-        if included { excludedAgents.remove(agent) } else { excludedAgents.insert(agent) }
+    public func isIncluded(_ account: UsageAccount) -> Bool { !excludedAccounts.contains(account.id) }
+
+    public func setIncluded(_ included: Bool, for account: UsageAccount) {
+        if included { excludedAccounts.remove(account.id) } else { excludedAccounts.insert(account.id) }
+    }
+
+    /// 数には入れるが、メニューバーには出さないもの。
+    @Published public private(set) var accountsHiddenFromMenuBar: Set<String> {
+        didSet { persist(accountsHiddenFromMenuBar.sorted(), forKey: Keys.hiddenFromMenuBar) }
+    }
+
+    public func isInMenuBar(_ account: UsageAccount) -> Bool { !accountsHiddenFromMenuBar.contains(account.id) }
+
+    public func setInMenuBar(_ shown: Bool, for account: UsageAccount) {
+        if shown { accountsHiddenFromMenuBar.remove(account.id) } else { accountsHiddenFromMenuBar.insert(account.id) }
+    }
+
+    @Published public var accountOrder: [String] {
+        didSet { persist(accountOrder, forKey: Keys.accountOrder) }
+    }
+
+    @Published public private(set) var accountNames: [String: String] {
+        didSet { persist(accountNames, forKey: Keys.accountNames) }
+    }
+
+    /// `#d97757` の形。選んでいなければ画面側が決める。
+    @Published public private(set) var accountColors: [String: String] {
+        didSet { persist(accountColors, forKey: Keys.accountColors) }
+    }
+
+    public func name(of account: UsageAccount) -> String { accountNames[account.id] ?? account.defaultName }
+
+    public func setName(_ name: String, for account: UsageAccount) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        accountNames[account.id] = name.isEmpty || name == account.defaultName ? nil : name
+    }
+
+    public func setColor(_ hex: String?, for account: UsageAccount) { accountColors[account.id] = hex }
+
+    /// 自動では見つからない場所にある設定フォルダ（パス → エージェント）。
+    @Published public private(set) var extraFolders: [String: Agent] {
+        didSet { persist(extraFolders.mapValues(\.rawValue), forKey: Keys.extraFolders) }
+    }
+
+    public func addFolder(_ path: String, agent: Agent) { extraFolders[path] = agent }
+    public func removeFolder(_ path: String) { extraFolders[path] = nil }
+
+    @Published public private(set) var hiddenSections: Set<PanelSection> {
+        didSet { persist(hiddenSections.map(\.rawValue).sorted(), forKey: Keys.hiddenSections) }
+    }
+
+    public func isShown(_ section: PanelSection) -> Bool { !hiddenSections.contains(section) }
+
+    public func setShown(_ shown: Bool, for section: PanelSection) {
+        if shown { hiddenSections.remove(section) } else { hiddenSections.insert(section) }
+    }
+
+    @Published public var caps: [UsageCap] {
+        didSet { persist(try? JSONEncoder().encode(caps), forKey: Keys.caps) }
     }
 
     @Published public var displayCurrency: DisplayCurrency {
@@ -49,27 +108,20 @@ public final class AppSettings: ObservableObject {
     /// 通貨を変えたときと、レートが届いたときに呼ぶ。
     public func convertLimits() {
         guard limitCurrency != displayCurrency,
-              let monthly = Money.convert(budgetLimit, from: limitCurrency, to: displayCurrency, in: defaults),
-              let daily = Money.convert(dailyBudgetLimit, from: limitCurrency, to: displayCurrency, in: defaults)
-        else { return }
+              Money.convert(1, from: limitCurrency, to: displayCurrency, in: defaults) != nil else { return }
+        let old = limitCurrency
         limitCurrency = displayCurrency
-        budgetLimit = monthly
-        dailyBudgetLimit = daily
+        guard caps.contains(where: { $0.metric == .cost }) else { return }
+        caps = caps.map { cap in
+            guard cap.metric == .cost,
+                  let amount = Money.convert(cap.amount, from: old, to: displayCurrency, in: defaults)
+            else { return cap }
+            var cap = cap
+            cap.amount = amount
+            return cap
+        }
     }
 
-    @Published public var claudeDirectory: String {
-        didSet { persist(claudeDirectory, forKey: Keys.claudeDirectory) }
-    }
-
-    @Published public var budgetLimit: Double {
-        didSet { persist(budgetLimit, forKey: Keys.budgetLimit) }
-    }
-    @Published public var dailyBudgetLimit: Double {
-        didSet { persist(dailyBudgetLimit, forKey: Keys.dailyBudgetLimit) }
-    }
-    @Published public var budgetWarnPercent: Int {
-        didSet { persist(budgetWarnPercent, forKey: Keys.budgetWarnPercent) }
-    }
     @Published public var budgetAlertStyle: BudgetAlertStyle {
         didSet { persist(budgetAlertStyle.rawValue, forKey: Keys.budgetAlertStyle) }
     }
@@ -93,7 +145,15 @@ public final class AppSettings: ObservableObject {
         }
     }
 
-    /// 初回だけウインドウを開くための印。メニューバーのアイコンは隠れることがあり、
+    /// 既定で送るので、送っていることと止め方を一度は画面で伝える。
+    @Published public private(set) var needsAnalyticsNotice: Bool
+
+    public func acknowledgeAnalyticsNotice() {
+        needsAnalyticsNotice = false
+        defaults.set(true, forKey: Keys.analyticsNoticeSeen)
+    }
+
+    /// 初回だけ画面を開くための印。メニューバーのアイコンは隠れることがあり、
     /// 開かないと「起動したのに何も起きない」と見える。
     public private(set) var isFirstLaunch: Bool
 
@@ -101,36 +161,35 @@ public final class AppSettings: ObservableObject {
         static let launchAtLogin = "launchAtLogin"
         static let hasLaunchedBefore = "hasLaunchedBefore"
         static let menuBarValue = "menuBarValue"
-        static let excludedAgents = "excludedAgents"
-        static let claudeDirectory = "claudeDirectory"
-        static let budgetLimit = "budgetLimit"
-        static let dailyBudgetLimit = "dailyBudgetLimit"
+        static let showsRemaining = "showsRemaining"
+        static let excludedAccounts = "excludedAgents"
+        static let hiddenFromMenuBar = "accountsHiddenFromMenuBar"
+        static let accountOrder = "accountOrder"
+        static let accountNames = "accountNames"
+        static let accountColors = "accountColors"
+        static let extraFolders = "extraFolders"
+        static let hiddenSections = "hiddenSections"
+        static let caps = "caps"
         static let limitCurrency = "budgetLimitCurrency"
         static let playsBudgetSound = "playsBudgetSound"
-        static let budgetWarnPercent = "budgetWarnPercent"
         static let budgetAlertStyle = "budgetAlertStyle"
         static let analyticsConsent = "analyticsConsent"
+        static let analyticsNoticeSeen = "analyticsNoticeSeen"
         /// 旧バージョンの設定。移行のために読むだけで、もう書かない。
-        static let legacyMetric = "menuBarMetric"
+        static let legacyClaudeDirectory = "claudeDirectory"
+        static let legacyMonthlyLimit = "budgetLimit"
+        static let legacyDailyLimit = "dailyBudgetLimit"
+        static let legacyWarnPercent = "budgetWarnPercent"
         static let legacyRepresentation = "menuBarRepresentation"
         static let legacyDisplay = "menuBarDisplay"
         static let legacySourceMode = "costSourceMode"
         static let legacyLimitMigrated = "budgetLimitCurrencyMigrated"
     }
 
-    public static var defaultClaudeDirectory: String {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude").path
-    }
-    public var claudeDirectoryURL: URL {
-        URL(fileURLWithPath: (claudeDirectory as NSString).expandingTildeInPath)
-    }
-
-    public var budgetLimitUSD: Double { limitUSD(budgetLimit) }
-    public var dailyBudgetLimitUSD: Double { limitUSD(dailyBudgetLimit) }
-
-    private func limitUSD(_ limit: Double) -> Double {
+    /// 上限の額を、集計と同じ米ドルに直す。
+    public func usd(_ amount: Double) -> Double {
         let rate = Money.rate(for: limitCurrency, in: defaults)
-        return rate > 0 ? limit / rate : limit
+        return rate > 0 ? amount / rate : amount
     }
 
     public init(defaults: UserDefaults = .standard) {
@@ -144,39 +203,43 @@ public final class AppSettings: ObservableObject {
         launchAtLogin = defaults.bool(forKey: Keys.launchAtLogin)
         menuBarValue = MenuBarValue(rawValue: defaults.string(forKey: Keys.menuBarValue) ?? "")
             ?? Self.migratedMenuBarValue(defaults)
-        if let stored = defaults.stringArray(forKey: Keys.excludedAgents) {
-            excludedAgents = Set(stored.compactMap(Agent.init(rawValue:)))
-        } else {
-            excludedAgents = Self.migratedExclusions(mode: defaults.string(forKey: Keys.legacySourceMode))
-        }
+        showsRemaining = defaults.object(forKey: Keys.showsRemaining) as? Bool ?? true
+        excludedAccounts = Set(defaults.stringArray(forKey: Keys.excludedAccounts)
+            ?? Self.migratedExclusions(mode: defaults.string(forKey: Keys.legacySourceMode)))
+        accountsHiddenFromMenuBar = Set(defaults.stringArray(forKey: Keys.hiddenFromMenuBar) ?? [])
+        accountOrder = defaults.stringArray(forKey: Keys.accountOrder) ?? []
+        accountNames = defaults.dictionary(forKey: Keys.accountNames) as? [String: String] ?? [:]
+        accountColors = defaults.dictionary(forKey: Keys.accountColors) as? [String: String] ?? [:]
+        extraFolders = (defaults.dictionary(forKey: Keys.extraFolders) as? [String: String])?
+            .compactMapValues(Agent.init(rawValue:)) ?? Self.migratedFolders(defaults)
+        hiddenSections = Set((defaults.stringArray(forKey: Keys.hiddenSections) ?? [])
+            .compactMap(PanelSection.init(rawValue:)))
+        caps = defaults.data(forKey: Keys.caps).flatMap { try? JSONDecoder().decode([UsageCap].self, from: $0) }
+            ?? Self.migratedCaps(defaults)
         let currency = Money.currentCurrency(in: defaults)
         displayCurrency = currency
         // 旧バージョンは上限を米ドルで保存し、換算を済ませた印だけを残していた。
         limitCurrency = DisplayCurrency(rawValue: defaults.string(forKey: Keys.limitCurrency) ?? "")
             ?? (defaults.bool(forKey: Keys.legacyLimitMigrated) ? currency : .usd)
-        claudeDirectory = defaults.string(forKey: Keys.claudeDirectory) ?? Self.defaultClaudeDirectory
-        budgetLimit = defaults.double(forKey: Keys.budgetLimit)
-        dailyBudgetLimit = defaults.double(forKey: Keys.dailyBudgetLimit)
-        let warn = defaults.integer(forKey: Keys.budgetWarnPercent)
-        budgetWarnPercent = (50...99).contains(warn) ? warn : 80
         budgetAlertStyle = BudgetAlertStyle(
             rawValue: defaults.string(forKey: Keys.budgetAlertStyle) ?? "") ?? .notification
         playsBudgetSound = defaults.object(forKey: Keys.playsBudgetSound) == nil
             ? true : defaults.bool(forKey: Keys.playsBudgetSound)
         eventLogEnabled = UsageEventLog.isEnabled(in: defaults)
-        analyticsConsent = defaults.bool(forKey: Keys.analyticsConsent)
+        // 以前のバージョンで断った人の答えは保存されているので、既定が変わっても送らない。
+        analyticsConsent = defaults.object(forKey: Keys.analyticsConsent) as? Bool ?? true
+        needsAnalyticsNotice = defaults.object(forKey: Keys.analyticsConsent) == nil
+            && !defaults.bool(forKey: Keys.analyticsNoticeSeen)
         convertLimits()
     }
 
     private static func migratedMenuBarValue(_ defaults: UserDefaults) -> MenuBarValue {
         if defaults.string(forKey: Keys.legacyRepresentation) == "iconOnly"
             || defaults.string(forKey: Keys.legacyDisplay) == "iconOnly" { return .none }
-        if defaults.string(forKey: Keys.legacyMetric) == "month"
-            || defaults.string(forKey: Keys.legacyDisplay) == "monthlyCost" { return .month }
-        return .today
+        return .limit
     }
 
-    private static func migratedExclusions(mode: String?) -> Set<Agent> {
+    private static func migratedExclusions(mode: String?) -> [String] {
         let only: Agent
         switch mode {
         case "claudeOnly": only = .claude
@@ -184,7 +247,23 @@ public final class AppSettings: ObservableObject {
         case "codexOnly": only = .codex
         default: return []
         }
-        return Set(Agent.allCases).subtracting([only])
+        return Agent.allCases.filter { $0 != only }.map(\.rawValue)
+    }
+
+    private static func migratedFolders(_ defaults: UserDefaults) -> [String: Agent] {
+        guard let path = defaults.string(forKey: Keys.legacyClaudeDirectory), !path.isEmpty else { return [:] }
+        return [(path as NSString).expandingTildeInPath: .claude]
+    }
+
+    /// 1 日と 1 か月の上限を、対象を絞らないキャップとして引き継ぐ。
+    private static func migratedCaps(_ defaults: UserDefaults) -> [UsageCap] {
+        let warn = defaults.integer(forKey: Keys.legacyWarnPercent)
+        let limits: [(String, UsageCap.Period)] = [(Keys.legacyDailyLimit, .day), (Keys.legacyMonthlyLimit, .month)]
+        return limits.compactMap { key, period in
+            let amount = defaults.double(forKey: key)
+            guard amount > 0 else { return nil }
+            return UsageCap(period: period, amount: amount, warnPercent: (50...99).contains(warn) ? warn : 80)
+        }
     }
 
     private func persist(_ value: Any?, forKey key: String) {

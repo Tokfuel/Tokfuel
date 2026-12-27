@@ -5,12 +5,12 @@ import TokfuelStore
 import UniformTypeIdentifiers
 
 public enum CSVExport {
-    /// 表計算でそのまま集計できるよう、見出し 1 行と「日 × エージェント × プロジェクト × モデル」の明細だけにする。
-    static func csv(_ rows: [UsageLedger.Detail]) -> String {
-        let header = "date,agent,project,model,cost_usd,tokens"
+    /// 表計算でそのまま集計できるよう、見出し 1 行と「日 × アカウント × プロジェクト × モデル」の明細だけにする。
+    static func csv(_ rows: [UsageLedger.Detail], name: (String) -> String = { $0 }) -> String {
+        let header = "date,account,project,model,cost_usd,tokens"
         let lines = rows.map { row in
-            [LocalDay.string(from: row.day), row.agent.displayName, row.project ?? "", row.model,
-             row.cost.map { String(format: "%.6f", $0) } ?? "", String(row.tokens)]
+            [LocalDay.string(from: row.day), name(row.account), row.project ?? "", row.model,
+             row.amount.isCostUnknown ? "" : String(format: "%.6f", row.amount.cost), String(row.amount.tokens)]
                 .map(escape).joined(separator: ",")
         }
         return ([header] + lines).joined(separator: "\n") + "\n"
@@ -24,20 +24,20 @@ public enum CSVExport {
     }
 
     @MainActor
-    public static func run(store: UsageStore, window: NSWindow?) {
+    public static func run(store: UsageStore) {
+        let names = Dictionary(store.detectedAccounts.map { ($0.id, store.settings.name(of: $0)) },
+                               uniquingKeysWith: { $1 })
+        let content = csv(store.ledger.details(in: store.interval)) { names[$0] ?? $0 }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.commaSeparatedText]
-        panel.nameFieldStringValue = "Tokfuel \(store.periodTitle).csv"
-        guard let window else { return }
-        let content = csv(store.ledger.details(in: store.period.interval))
-        panel.beginSheetModal(for: window) { response in
-            guard response == .OK, let url = panel.url else { return }
-            do {
-                // BOM が無いと Excel が日本語のフォルダ名を文字化けさせる。
-                try (Data([0xEF, 0xBB, 0xBF]) + Data(content.utf8)).write(to: url)
-            } catch {
-                NSAlert(error: error).beginSheetModal(for: window)
-            }
+        panel.nameFieldStringValue = "Tokfuel \(LocalDay.string(from: store.now())) \(store.range.label).csv"
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            // BOM が無いと Excel が日本語のフォルダ名を文字化けさせる。
+            try (Data([0xEF, 0xBB, 0xBF]) + Data(content.utf8)).write(to: url)
+        } catch {
+            NSAlert(error: error).runModal()
         }
     }
 }

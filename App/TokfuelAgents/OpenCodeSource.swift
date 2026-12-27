@@ -3,7 +3,7 @@ import SQLite3
 import TokfuelCore
 
 public struct OpenCodeSource: UsageSource {
-    public let agent = Agent.opencode
+    public let account = UsageAccount(agent: .opencode)
     public let root: URL
     private let cache = OpenCodeCache()
 

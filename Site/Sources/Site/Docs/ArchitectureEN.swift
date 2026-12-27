@@ -34,7 +34,7 @@ struct ArchitectureEN: StaticPage {
                 ListItem {
                     Text {
                         Code("TokfuelUI")
-                        " — the menu, usage window, and settings"
+                        " — the menu bar readout, usage panel, and settings"
                     }
                 }
                 ListItem {
@@ -62,7 +62,7 @@ struct ArchitectureEN: StaticPage {
                         Code("TokfuelAnalytics")
                         " / "
                         Code("TokfuelCore")
-                        " — settings, opt-in Analytics, shared types"
+                        " — settings, anonymous Analytics, shared types"
                     }
                 }
             }
@@ -105,8 +105,8 @@ struct ArchitectureEN: StaticPage {
             Text("BudgetMonitor").docsSubheading()
 
             Text("""
-            BudgetMonitor (in TokfuelBudget) watches UsageStore's totals against the \
-            monthly and daily limits in AppSettings, and fires a heads-up exactly once \
+            BudgetMonitor (in TokfuelBudget) watches the state UsageStore computes for \
+            each cap, and fires a heads-up exactly once \
             each time a threshold is crossed. The alert window itself is assembled by \
             the App / UI side.
             """)
@@ -155,7 +155,7 @@ struct ArchitectureEN: StaticPage {
                 ListItem {
                     Text {
                         Code("AnalyticsService")
-                        " — the single surface for opt-in, distribution-build-only "
+                        " — the single surface for anonymous, opt-out, distribution-build-only "
                         "Firebase Analytics events; a no-op everywhere else."
                     }
                 }

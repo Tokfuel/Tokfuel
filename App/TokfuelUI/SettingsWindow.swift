@@ -8,13 +8,13 @@ import TokfuelStore
 @MainActor
 public final class SettingsWindowController: NSWindowController {
     public enum Pane: String, CaseIterable {
-        case general, budget, agents, privacy
+        case general, accounts, caps, privacy
 
         var title: String {
             switch self {
             case .general: return "一般"
-            case .budget: return "予算"
-            case .agents: return "エージェント"
+            case .accounts: return "アカウント"
+            case .caps: return "キャップ"
             case .privacy: return "プライバシー"
             }
         }
@@ -22,8 +22,8 @@ public final class SettingsWindowController: NSWindowController {
         var symbol: String {
             switch self {
             case .general: return "gearshape"
-            case .budget: return "fuelpump"
-            case .agents: return "terminal"
+            case .accounts: return "person.2"
+            case .caps: return "gauge.with.dots.needle.67percent"
             case .privacy: return "hand.raised"
             }
         }
@@ -105,26 +105,19 @@ struct SettingsPaneView: View {
     }
 
     var body: some View {
-        Form {
+        Group {
             switch pane {
-            case .general: general
-            case .budget: budget
-            case .agents: agents
-            case .privacy: privacy
+            case .general: Form { general }
+            case .accounts: AccountSettings(store: store, settings: settings)
+            case .caps: CapSettings(store: store, settings: settings)
+            case .privacy: Form { privacy }
             }
         }
         .formStyle(.columns)
-        .padding(.horizontal, 40)
+        .padding(.horizontal, pane == .general || pane == .privacy ? 40 : 20)
         .padding(.vertical, 20)
-        .frame(width: 520)
+        .frame(width: 560)
         .fixedSize()
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder
@@ -132,10 +125,28 @@ struct SettingsPaneView: View {
         LabeledContent("起動:") {
             Toggle("ログイン時に開く", isOn: $settings.launchAtLogin)
         }
-        Picker("アイコンの横に表示:", selection: $settings.menuBarValue) {
+        Picker("メニューバーに出す値:", selection: $settings.menuBarValue) {
             ForEach(MenuBarValue.allCases) { Text($0.label).tag($0) }
         }
         .fixedSize()
+        .padding(.top, 8)
+        LabeledContent("") {
+            SettingsNote("アカウントごとに 1 つずつ並べます。上限の無いエージェントは、今日のコストを出します。")
+        }
+        Picker("上限の見せ方:", selection: $settings.showsRemaining) {
+            Text("残り").tag(true)
+            Text("使った量").tag(false)
+        }
+        .pickerStyle(.radioGroup)
+        .padding(.top, 8)
+        LabeledContent("開いた画面に出すもの:") {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(PanelSection.allCases) { section in
+                    Toggle(section.label, isOn: Binding(get: { settings.isShown(section) },
+                                                        set: { settings.setShown($0, for: section) }))
+                }
+            }
+        }
         .padding(.top, 8)
         Picker("通貨:", selection: $settings.displayCurrency) {
             ForEach(DisplayCurrency.allCases) { Text($0.label).tag($0) }
@@ -143,75 +154,8 @@ struct SettingsPaneView: View {
         .fixedSize()
         .padding(.top, 8)
         LabeledContent("") {
-            note("米ドル以外は、1 日 1 回取得する為替レートで換算します。")
+            SettingsNote("米ドル以外は、1 日 1 回取得する為替レートで換算します。")
         }
-    }
-
-    @ViewBuilder
-    private var budget: some View {
-        limitField("1 日の上限:", value: $settings.dailyBudgetLimit)
-        limitField("1 か月の上限:", value: $settings.budgetLimit)
-        LabeledContent("") {
-            note("上限を決めると、メニューバーの給油機が残りの予算を示します。0 にすると予算なしになります。")
-        }
-        Group {
-            Picker("知らせる目安:", selection: $settings.budgetWarnPercent) {
-                ForEach([70, 80, 90], id: \.self) { Text("上限の \($0)%").tag($0) }
-            }
-            .fixedSize()
-            .padding(.top, 8)
-            Picker("知らせ方:", selection: $settings.budgetAlertStyle) {
-                ForEach(BudgetAlertStyle.allCases) { Text($0.label).tag($0) }
-            }
-            .fixedSize()
-            LabeledContent("") {
-                Toggle("通知の音を鳴らす", isOn: $settings.playsBudgetSound)
-                    .disabled(!settings.budgetAlertStyle.usesNotification)
-            }
-            LabeledContent("") {
-                note("目安に達したときと、上限を超えたときに 1 回ずつ知らせます。")
-            }
-        }
-        .disabled(settings.budgetLimit <= 0 && settings.dailyBudgetLimit <= 0)
-    }
-
-    private func limitField(_ title: String, value: Binding<Double>) -> some View {
-        LabeledContent(title) {
-            HStack(spacing: 4) {
-                Text(settings.limitCurrency.symbol)
-                TextField(title, value: value, format: .number)
-                    .labelsHidden()
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 80)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var agents: some View {
-        LabeledContent("コストに含める:") {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(Agent.allCases) { agent in
-                    Toggle(isOn: Binding(get: { settings.isIncluded(agent) },
-                                         set: { settings.setIncluded($0, for: agent) })) {
-                        Text(agent.displayName)
-                            + Text(store.isDetected(agent) ? "" : "（未使用）").foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-        LabeledContent("") {
-            note("外したエージェントのデータは読み込みません。Cursor は、Cursor のサインイン情報を使って使用状況を取得します。")
-        }
-        LabeledContent("Claude のフォルダ:") {
-            HStack {
-                Text((settings.claudeDirectory as NSString).abbreviatingWithTildeInPath)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Button("変更…") { chooseClaudeDirectory() }
-            }
-        }
-        .padding(.top, 8)
     }
 
     @ViewBuilder
@@ -219,14 +163,14 @@ struct SettingsPaneView: View {
         LabeledContent("Tokfuel の改善:") {
             VStack(alignment: .leading, spacing: 6) {
                 Toggle("使用状況の統計を匿名で送信", isOn: $settings.analyticsConsent)
-                note("送るのは、メニューを開いたことや設定を変えたことなどの操作だけです。プロンプト、コスト、ファイルの場所は送りません。クラッシュレポートは配布版で自動的に送信します。")
+                SettingsNote("送るのは、メニューを開いたことや設定を変えたことなどの操作だけです。プロンプト、コスト、ファイルの場所、アカウントやキャップの名前は送りません。クラッシュレポートは配布版で自動的に送信します。")
             }
         }
         LabeledContent("この Mac の記録:") {
             VStack(alignment: .leading, spacing: 6) {
                 Toggle("Tokfuel の操作ログを残す", isOn: $settings.eventLogEnabled)
                 Button("保存した使用履歴を削除…") { confirmsDeletion = true }
-                note("Tokfuel は、エージェントが履歴を消したあとも集計できるよう、時刻、モデル、トークン数、作業フォルダの場所を保存します。会話の内容は保存しません。")
+                SettingsNote("Tokfuel は、エージェントが履歴を消したあとも集計できるよう、時刻、モデル、トークン数、作業フォルダの場所を保存します。会話の内容は保存しません。")
             }
         }
         .padding(.top, 8)
@@ -237,14 +181,17 @@ struct SettingsPaneView: View {
             Text("エージェント側にまだ残っている履歴は、もう一度読み込まれます。すでに消えている履歴は元に戻せません。")
         }
     }
+}
 
-    private func chooseClaudeDirectory() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.showsHiddenFiles = true
-        panel.directoryURL = settings.claudeDirectoryURL
-        panel.prompt = "選択"
-        if panel.runModal() == .OK, let url = panel.url { settings.claudeDirectory = url.path }
+struct SettingsNote: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

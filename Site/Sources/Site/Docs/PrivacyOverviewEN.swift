@@ -51,7 +51,7 @@ struct PrivacyOverviewEN: StaticPage {
                         Code("UpdateChecker")
                         " — polls the public GitHub Releases API at launch and every hour "
                         "to detect a new version. The release asset itself only "
-                        "downloads when you choose Update in the menu. No usage data, "
+                        "downloads when you choose Update. No usage data, "
                         "transcripts, or identifiers in these requests."
                     }
                 }
@@ -65,13 +65,13 @@ struct PrivacyOverviewEN: StaticPage {
                 ListItem {
                     Text("""
                     Anonymous Firebase Analytics for app-UI events — distribution \
-                    builds and opt-in only, off by default.
+                    builds only. On by default; turn it off from the first screen or in Settings.
                     """)
                 }
             }
 
             Text("""
-            Everything else — cost analysis, budgets, charts, CSV export — runs \
+            Everything else — cost analysis, caps, charts, CSV export — runs \
             entirely on-device by reading usage history the agents \
             already keep on your Mac.
             """)

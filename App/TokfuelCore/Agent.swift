@@ -17,4 +17,27 @@ public enum Agent: String, CaseIterable, Identifiable, Sendable, Codable {
         case .pi: return "Pi"
         }
     }
+
+    /// メニューバーや一覧で使う短い名前。
+    public var shortName: String {
+        switch self {
+        case .claude: return "Claude"
+        case .copilot: return "Copilot"
+        case .grok: return "Grok"
+        default: return displayName
+        }
+    }
+
+    /// 各社のロゴは使わず、見分けるための印だけを持つ。
+    public var symbolName: String {
+        switch self {
+        case .claude: return "asterisk"
+        case .codex: return "terminal.fill"
+        case .cursor: return "cursorarrow"
+        case .opencode: return "curlybraces"
+        case .copilot: return "person.2.fill"
+        case .grok: return "bolt.fill"
+        case .pi: return "function"
+        }
+    }
 }

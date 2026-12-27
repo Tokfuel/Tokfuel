@@ -5,23 +5,28 @@ import TokfuelCore
 /// Cursor の使用量はダッシュボード API だけから取る。ローカルの DB にも会話ごとのトークン数の欄はあるが、
 /// 現行版ではほぼ空のうえ、数 GB の DB を全件読むことになり、CPU を使い切るわりに何も分からない。
 public struct CursorSource: UsageSource {
-    public let agent = Agent.cursor
+    public let account = UsageAccount(agent: .cursor)
     public let stateDBURL: URL
 
     public typealias DashboardFetch = @Sendable (
         _ from: String, _ to: String, _ dbPath: String
     ) async -> CursorDashboardService.FetchOutcome
+    public typealias LimitFetch = @Sendable (_ dbPath: String) async -> LimitStatus?
 
     private let feed: CursorFeed
 
     /// `storage` を渡さなければ何も保存しない（テスト用）。
     public init(stateDBURL: URL = CursorSource.defaultStateDBURL, storage: URL?,
-                fetchDashboard: DashboardFetch? = nil) {
+                fetchDashboard: DashboardFetch? = nil, fetchLimits: LimitFetch? = nil) {
         self.stateDBURL = stateDBURL
         feed = CursorFeed(
             path: stateDBURL.path, storeURL: storage?.appendingPathComponent("cursor.json"),
             fetch: fetchDashboard ?? { from, to, dbPath in
                 await CursorDashboardService.fetch(from: from, to: to, dbPath: dbPath)
+            },
+            // 請求だけを差し替えた人（テスト）に、残りの枠で本物の通信をさせない。
+            fetchLimits: fetchLimits ?? { dbPath in
+                fetchDashboard == nil ? await CursorDashboardService.fetchLimits(dbPath: dbPath) : nil
             })
     }
 
@@ -50,21 +55,25 @@ private actor CursorFeed {
         var entries: [UsageEntry] = []
         var settledUntil: Date?
         var lastSuccess: Date?
+        var limits: LimitStatus?
     }
 
     private let path: String
     private let storeURL: URL?
     private let fetch: CursorSource.DashboardFetch
+    private let fetchLimits: CursorSource.LimitFetch
     private var state: State
     private var last: (date: Date, reading: SourceReading)?
 
     private static let refreshInterval: TimeInterval = 9 * 60
     private static let unsettledDays = 2
 
-    init(path: String, storeURL: URL?, fetch: @escaping CursorSource.DashboardFetch) {
+    init(path: String, storeURL: URL?, fetch: @escaping CursorSource.DashboardFetch,
+         fetchLimits: @escaping CursorSource.LimitFetch) {
         self.path = path
         self.storeURL = storeURL
         self.fetch = fetch
+        self.fetchLimits = fetchLimits
         state = storeURL.flatMap { try? Data(contentsOf: $0) }
             .flatMap { try? JSONDecoder().decode(State.self, from: $0) } ?? State()
     }
@@ -89,13 +98,15 @@ private actor CursorFeed {
             state.settledUntil = calendar.date(
                 byAdding: .day, value: -Self.unsettledDays, to: calendar.startOfDay(for: now))
             state.lastSuccess = now
+            state.limits = await fetchLimits(path) ?? state.limits
             save()
-            return SourceReading(entries: state.entries, lastSuccess: now)
+            return SourceReading(entries: state.entries, lastSuccess: now, limits: state.limits)
         case .noCredentials: problem = .signedOut
         case .unauthorized: problem = .credentialsRejected
         case .unreachable: problem = .unreachable
         }
-        return SourceReading(entries: state.entries, problem: problem, lastSuccess: state.lastSuccess)
+        return SourceReading(entries: state.entries, problem: problem, lastSuccess: state.lastSuccess,
+                             limits: state.limits)
     }
 
     private func save() {

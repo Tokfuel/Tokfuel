@@ -1,0 +1,176 @@
+import SwiftUI
+import TokfuelCore
+import TokfuelSettings
+import TokfuelStore
+
+struct CapSettings: View {
+    @ObservedObject var store: UsageStore
+    @ObservedObject var settings: AppSettings
+    @State private var editing: UsageCap?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            List {
+                ForEach(store.capStatuses) { status in
+                    HStack(spacing: 12) {
+                        CapRow(status: status)
+                        Button("編集…") { editing = status.cap }
+                        Button("削除", systemImage: "trash") { settings.caps.removeAll { $0.id == status.id } }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
+                            .help("\(status.title) を削除")
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+            .listStyle(.bordered(alternatesRowBackgrounds: false))
+            .frame(height: 200)
+            .overlay {
+                if store.capStatuses.isEmpty {
+                    Text("会社のアカウントだけ、Opus だけ、のように対象を絞って上限を決められます。")
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(40)
+                }
+            }
+            Button("キャップを追加…") { editing = UsageCap() }
+            Form {
+                Picker("知らせ方:", selection: $settings.budgetAlertStyle) {
+                    ForEach(BudgetAlertStyle.allCases) { Text($0.label).tag($0) }
+                }
+                .fixedSize()
+                LabeledContent("") {
+                    Toggle("通知の音を鳴らす", isOn: $settings.playsBudgetSound)
+                        .disabled(!settings.budgetAlertStyle.usesNotification)
+                }
+                LabeledContent("") {
+                    SettingsNote("目安に達したときと、超えたときに 1 回ずつ知らせます。エージェントの利用は止めません。")
+                }
+            }
+        }
+        .sheet(item: $editing) { cap in
+            CapEditor(store: store, cap: cap, isNew: !settings.caps.contains { $0.id == cap.id }) { saved in
+                if let index = settings.caps.firstIndex(where: { $0.id == saved.id }) {
+                    settings.caps[index] = saved
+                } else {
+                    settings.caps.append(saved)
+                }
+            }
+        }
+    }
+}
+
+struct CapEditor: View {
+    @ObservedObject var store: UsageStore
+    @State var cap: UsageCap
+    let isNew: Bool
+    let onSave: (UsageCap) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private struct Choice: Identifiable {
+        let id: String
+        let title: String
+    }
+
+    private var accounts: [Choice] {
+        let known = store.detectedAccounts.map { Choice(id: $0.id, title: store.settings.name(of: $0)) }
+        // 今は見つからないアカウントやモデルも、対象から外せるように出しておく。
+        return known + cap.accounts.subtracting(known.map(\.id)).sorted().map { Choice(id: $0, title: $0) }
+    }
+
+    private var models: [Choice] {
+        let used = store.ledger.models
+        let families = Set(used.compactMap(UsageCap.family)).sorted()
+        let known = families + used
+        return (known + cap.models.subtracting(known).sorted()).map { Choice(id: $0, title: UsageStore.modelTitle($0)) }
+    }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Form {
+                TextField("名前:", text: $cap.name, prompt: Text(store.title(of: unnamed)))
+                Picker("期間:", selection: $cap.period) {
+                    ForEach(UsageCap.Period.allCases) { Text($0.label).tag($0) }
+                }
+                .fixedSize()
+                Picker("測るもの:", selection: $cap.metric) {
+                    ForEach(UsageMetric.allCases) { Text($0.label).tag($0) }
+                }
+                .fixedSize()
+                LabeledContent("上限:") {
+                    HStack(spacing: 4) {
+                        if cap.metric == .cost { Text(store.settings.limitCurrency.symbol) }
+                        TextField("上限", value: $cap.amount, format: .number)
+                            .labelsHidden()
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 120)
+                        if cap.metric == .tokens { Text("トークン") }
+                    }
+                }
+                Picker("知らせる目安:", selection: $cap.warnPercent) {
+                    ForEach(Set([50, 70, 80, 90, cap.warnPercent]).sorted(), id: \.self) { Text("上限の \($0)%").tag($0) }
+                }
+                .fixedSize()
+            }
+            HStack(alignment: .top, spacing: 14) {
+                choices("アカウント", all: "すべてのアカウント", accounts, selection: $cap.accounts)
+                choices("モデル", all: "すべてのモデル", models, selection: $cap.models)
+            }
+            Text("この期間に \(current)")
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack {
+                Spacer()
+                Button("キャンセル", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button(isNew ? "追加" : "保存") {
+                    onSave(cap)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(cap.amount <= 0)
+            }
+        }
+        .padding(20)
+        .frame(width: 500)
+    }
+
+    private var unnamed: UsageCap {
+        var cap = cap
+        cap.name = ""
+        return cap
+    }
+
+    /// 対象を選びながら、どれくらいの上限が妥当かを決められるようにする。
+    private var current: String {
+        let used = store.ledger.total(in: cap.period.interval(containing: store.now()), cap.filter)
+        return UsageText.amount(used, cap.metric) + (cap.metric == .tokens ? " トークン使っています。" : " 使っています。")
+    }
+
+    private func choices(_ title: String, all: String, _ items: [Choice],
+                         selection: Binding<Set<String>>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.headline)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 5) {
+                    Toggle(all, isOn: Binding(get: { selection.wrappedValue.isEmpty },
+                                              set: { if $0 { selection.wrappedValue = [] } }))
+                    Divider()
+                    ForEach(items) { item in
+                        Toggle(isOn: Binding(get: { selection.wrappedValue.contains(item.id) }, set: { isOn in
+                            if isOn { selection.wrappedValue.insert(item.id) } else { selection.wrappedValue.remove(item.id) }
+                        })) {
+                            Text(item.title).lineLimit(1).truncationMode(.middle)
+                        }
+                    }
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(height: 150)
+            .background(.background)
+            .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(.separator) }
+        }
+    }
+}

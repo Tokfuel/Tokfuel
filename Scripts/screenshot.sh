@@ -35,7 +35,7 @@ WIDTH=$(sips -g pixelWidth "$PRIMARY" | awk '/pixelWidth:/ { print $2 }')
 HEIGHT=$(sips -g pixelHeight "$PRIMARY" | awk '/pixelHeight:/ { print $2 }')
 BYTES=$(stat -f%z "$PRIMARY")
 
-if [ "${WIDTH:-0}" -lt 1000 ] || [ "${HEIGHT:-0}" -lt 1000 ]; then
+if [ "${WIDTH:-0}" -lt 800 ] || [ "${HEIGHT:-0}" -lt 1000 ]; then
   echo "screenshot has unexpected dimensions: ${WIDTH}x${HEIGHT}" >&2
   exit 1
 fi

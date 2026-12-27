@@ -68,10 +68,4 @@ struct MoneyFormattingTests {
     }
 
     // 金額を含む文は表示通貨に左右されるので、通貨を切り替えるこのスイートの中で確かめる。
-    @Test func 小さな差は同じくらいと言う() {
-        typealias Comparison = UsageStore.Comparison
-        #expect(ComparisonText.text(Comparison(cost: 10.5, reference: 10, baseline: "先週")) == "先週と同じくらい")
-        #expect(ComparisonText.text(Comparison(cost: 15, reference: 10, baseline: "先週")) == "先週より $5.00 多い")
-        #expect(ComparisonText.text(Comparison(cost: 5, reference: 10, baseline: "先週")) == "先週より $5.00 少ない")
-    }
 }

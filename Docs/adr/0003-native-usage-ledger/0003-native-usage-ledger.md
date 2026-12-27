@@ -1,5 +1,5 @@
 ---
-title: "Build a native usage ledger and show it in a menu and a window"
+title: "Build a native usage ledger and show limits and cost per account"
 status: Proposed
 proposed: 2026-12-27
 accepted:
@@ -7,7 +7,7 @@ supersedes:
 issue: "#5"
 ---
 
-# Build a native usage ledger and show it in a menu and a window
+# Build a native usage ledger and show limits and cost per account
 
 [日本語](./0003-native-usage-ledger.ja.md)
 
@@ -17,23 +17,27 @@ issue: "#5"
 
 ### Decision
 
-**Remove the bundled retok script. Read each agent's history in Swift and combine it into one ledger. Replace the large popover with a menu and a window.**
+**Remove the bundled retok script. Read each agent's history in Swift and combine it into one ledger. Show each account's remaining limit in the menu bar, and limits, cost, and tokens in the popover that opens from it.**
 
 | Question | Where to look |
 |---|---|
-| Am I overspending today? | The menu bar icon and amount |
-| What did I spend it on today? | The standard menu that opens from the icon |
-| When, and on what? | The usage window |
+| How much can I still use? | The menu bar (what's left per account) |
+| When does it reset, and what have I spent? | The account cards in the popover |
+| When, and on what? | The chart and breakdowns below them |
+| Am I about to pass a limit I set? | Caps and notifications |
 
-- The ledger's unit is one hour × agent × project × model. Changing the period or grouping does not re-read history
+- The ledger's unit is one hour × account × project × model. Changing the period or grouping does not re-read history
 - Prices live in a table in the code, copied from the official pages. A model missing from the table shows "—" and is left out of the total
 - Parsed records stay in `~/Library/Application Support/Tokfuel/history/` for up to two years. Conversation content is never stored
+- An account is a config folder (`CLAUDE_CONFIG_DIR` or `CODEX_HOME`). `~/.claude-*` and `~/.codex-*` folders that hold history are found automatically
+- Remaining limits come only from what each agent received itself: `.claude.json` for Claude, `rate_limits` in the history for Codex, and the usage API for Cursor
+- A cap can target chosen accounts and models. A model family, such as every Opus, can be a target
 - Detected agents are counted without any setup and can be excluded in Settings. Excluded agents are not read
-- FSEvents reports history changes. A 10-minute refresh remains for Cursor, which is fetched over the network, and for the comparison text
+- FSEvents reports history changes. A 10-minute refresh remains for Cursor, which is fetched over the network, and for limits, which change with time
 
 ### Summary of alternatives
 
-People have three questions, and each is a query on the ledger. A separate analysis process is not needed.
+Cost and tokens for any period or cap are queries on the ledger. A separate analysis process is not needed.
 
 ## Context
 
@@ -53,7 +57,9 @@ A bundled Python script, retok, calculated cost. A 360 × 520 pt popover showed 
 3. **Python was required**
    - Macs without `python3` showed no cost, and the dependency blocked App Store submission (#5).
 4. **The popover had too many jobs**
-   - A quick check and a detailed analysis shared one screen. The HIG asks for a menu, not a popover, from a menu bar extra.
+   - A quick check and a detailed analysis had equal weight on one screen.
+5. **Limits were missing, and work and personal use were mixed**
+   - People on flat-rate plans want to know what is left before what it cost. Tokfuel read only one config folder even when people had split them.
 
 ## Consideration
 
@@ -78,9 +84,9 @@ A bundled Python script, retok, calculated cost. A 360 × 520 pt popover showed 
 
 | Option | Solution | Verdict |
 |--------|----------|---------|
-| 1 | **Status quo** | Rejected. It mixes overview and analysis |
-| 2 | **Menu and window** | Adopted. It follows forms Mac users know: the battery menu and Screen Time |
-| 3 | **A large 720 pt popover** | Rejected. The HIG warns against oversized popovers, and one that closes when you use another app is poor for comparing |
+| 1 | **Status quo** | Rejected. It has no limits and mixes overview and analysis |
+| 2 | **Menu and window** | Prototyped and rejected. A standard menu can't line up bars and reset times, and details took two steps |
+| 3 | **A 440 pt wide popover** | Adopted. The HIG prefers a menu but allows a popover when the functionality is too complex for one. Dragging it off keeps it as a window |
 
 A first-run screen that asked people to pick agents was also prototyped and dropped. The HIG says not to ask for setup information the app can detect.
 
@@ -89,7 +95,7 @@ A first-run screen that asked people to pick agents was also prototyped and drop
 | Option | Assessment | Verdict |
 |--------|------------|---------|
 | Calculation 2: native ledger | Removes the dependency and protects past totals | **Adopted** |
-| Interface 2: menu and window | Gives each purpose its own place | **Adopted** |
+| Interface 3: popover | One click shows limits, cost, and tokens | **Adopted** |
 
 ## Consequences
 
@@ -108,6 +114,8 @@ A first-run screen that asked people to pick agents was also prototyped and drop
 | Prices go stale | A new model has no cost until it is added to the table | Show "—" so it is noticeable; never borrow the price of a similar name |
 | History formats change | These formats are not public contracts | Report an unreadable database separately from no usage |
 | Not verified on real data | OpenCode, GitHub Copilot, Grok Build, and Pi were tested only with synthetic history | Compare with a real user's history before moving this ADR to Accepted |
+| Limits go stale | Claude and Codex limits update only while in use | Show their age after 30 minutes; treat a window past its reset time as restored |
+| Limit formats change | `.claude.json` and similar files are not public contracts | Hide only the limits when unreadable; keep showing cost and tokens |
 | Fewer features | The ring gauge, pulsing icon, prompt count, per-session table, and appearance switch are gone | Restore one only after naming the question it answers |
 
 ## References

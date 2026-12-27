@@ -32,7 +32,7 @@ bash Scripts/screenshot.sh        # regenerate README + Site screenshots from th
 ```
 
 **Screenshots (README + download page).** `bash Scripts/screenshot.sh` renders the real
-usage window once and writes the same PNG to both `Assets/screenshot.png` (README) and
+usage panel once and writes the same PNG to both `Assets/screenshot.png` (README) and
 `Site/Assets/images/screenshot.png` (GitHub Pages). After a UI change, run it locally and
 commit both files — don't leave the Site copy stale. Releases also open a review PR with a
 fresh pair (see `.github/workflows/release.yml`); that path still wants a human look before
@@ -65,7 +65,7 @@ swift Assets/make-icon.swift   # rewrites Assets/AppIcon.iconset/ and Assets/App
 
 - [ ] Builds cleanly: `swift build -c release`
 - [ ] Runs and behaves as expected on macOS 14+
-- [ ] UI changes include a screenshot or short GIF (maintainers can also add the `ui-preview 📸` label to a same-repo PR to have a bot render the menu, usage window, settings, and budget alert — see `.github/workflows/ui-preview.yml`)
+- [ ] UI changes include a screenshot or short GIF (maintainers can also add the `ui-preview 📸` label to a same-repo PR to have a bot render the menu bar, usage panel, settings, and cap alert — see `.github/workflows/ui-preview.yml`)
 - [ ] README / README.ja.md updated if user-visible behavior changed
 - [ ] No new dependencies (or, if so, explained in the PR description)
 
@@ -112,7 +112,7 @@ bash Scripts/screenshot.sh        # README + Site のスクリーンショット
 ```
 
 **スクリーンショット（README + ダウンロードページ）。** `bash Scripts/screenshot.sh` は実物の
-使用状況ウインドウを 1 回描画し、同じ PNG を `Assets/screenshot.png`（README）と
+使用状況の画面を 1 回描画し、同じ PNG を `Assets/screenshot.png`（README）と
 `Site/Assets/images/screenshot.png`（GitHub Pages）の両方へ書き出します。UI を変えたら
 手元で実行して両ファイルをコミットしてください。Site 側だけ古いまま残さないこと。
 リリース時も同じペアを撮り直した確認用 PR が立ちます（`.github/workflows/release.yml`）。
@@ -142,7 +142,7 @@ swift Assets/make-icon.swift   # Assets/AppIcon.iconset/ と Assets/AppIcon.icns
 
 - [ ] ビルドが通る: `swift build -c release`
 - [ ] macOS 14+ で意図どおりに動く
-- [ ] UI 変更はスクリーンショットか短い GIF を添付（同一リポジトリの PR なら `ui-preview 📸` ラベルを付けて、メニュー・使用状況・設定・予算アラートをまとめてボットに撮らせてもよい。fork からの PR では GitHub の権限制約で動かない — `.github/workflows/ui-preview.yml` 参照）
+- [ ] UI 変更はスクリーンショットか短い GIF を添付（同一リポジトリの PR なら `ui-preview 📸` ラベルを付けて、メニューバー・使用状況・設定・キャップのお知らせをまとめてボットに撮らせてもよい。fork からの PR では GitHub の権限制約で動かない — `.github/workflows/ui-preview.yml` 参照）
 - [ ] ユーザーから見える変更があれば README / README.ja.md も更新
 - [ ] 新規依存は追加しない（追加する場合は PR 本文で理由を説明）
 

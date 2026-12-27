@@ -1,7 +1,6 @@
 #if DEBUG
 import AppKit
 import SwiftUI
-import TokfuelBudget
 import TokfuelCore
 import TokfuelSettings
 import TokfuelStore
@@ -23,7 +22,10 @@ public enum ScreenshotRenderer {
         do {
             NSApp.setActivationPolicy(.accessory)
             if let path = output(for: "--screenshot", in: arguments) {
-                try screen("usage-week")().write(to: URL(fileURLWithPath: path))
+                let store = fixtureStore()
+                // README では、残りとコストが 1 画面で分かるところまでを見せる。
+                [.models, .projects].forEach { store.settings.setShown(false, for: $0) }
+                try panel(store).write(to: URL(fileURLWithPath: path))
             } else if let path = output(for: "--ui-preview", in: arguments) {
                 let directory = URL(fileURLWithPath: path)
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -41,58 +43,58 @@ public enum ScreenshotRenderer {
         }
     }
 
-    private static func screen(_ name: String) throws -> () throws -> Data {
-        guard let render = screens.first(where: { $0.name == name })?.render else {
-            throw CocoaError(.fileNoSuchFile)
-        }
-        return render
-    }
-
     public static let screens: [(name: String, render: () throws -> Data)] = [
-        ("menu", { try menu(fixtureStore()) }),
-        ("menu-signin", { try menu(fixtureStore(problem: .credentialsRejected)) }),
-        ("usage-week", { try usage(fixtureStore()) }),
-        ("usage-week-dark", { try usage(fixtureStore(), dark: true) }),
-        ("usage-selected", {
+        ("menubar", { try capture(menuBar()) }),
+        ("panel", { try panel(fixtureStore()) }),
+        ("panel-dark", { try panel(fixtureStore(), dark: true) }),
+        ("panel-tokens", {
             let store = fixtureStore()
-            store.selection = store.rows.dropFirst().first?.id
-            return try usage(store)
+            store.metric = .tokens
+            store.range = .today
+            return try panel(store)
         }),
-        ("usage-day", {
+        ("panel-focused", {
             let store = fixtureStore()
-            store.show(.day)
-            return try usage(store)
+            store.focusedAccount = "claude:enterprise"
+            return try panel(store)
         }),
-        ("usage-year", {
-            let store = fixtureStore()
-            store.show(.year)
-            store.grouping = .model
-            return try usage(store)
-        }),
-        ("usage-signin", { try usage(fixtureStore(problem: .credentialsRejected)) }),
-        ("usage-empty", { try usage(fixtureStore(isEmpty: true)) }),
+        ("panel-signin", { try panel(fixtureStore(problem: .credentialsRejected)) }),
+        ("panel-notice", { try panel(fixtureStore(showsNotice: true)) }),
+        ("panel-empty", { try panel(fixtureStore(isEmpty: true)) }),
         ("settings-general", { try settingsPane(.general) }),
-        ("settings-budget", { try settingsPane(.budget) }),
-        ("settings-agents", { try settingsPane(.agents) }),
+        ("settings-accounts", { try settingsPane(.accounts) }),
+        ("settings-caps", { try settingsPane(.caps) }),
         ("settings-privacy", { try settingsPane(.privacy) }),
-        ("budget-alert", { try capture(panel(BudgetAlertView(content: alertContent))) })
+        ("cap-editor", {
+            let store = fixtureStore()
+            return try capture(window(CapEditor(store: store, cap: store.settings.caps[0], isNew: false) { _ in }))
+        }),
+        ("cap-alert", {
+            let store = fixtureStore()
+            store.settings.caps[1].amount = 11
+            return try capture(window(BudgetAlertView(status: store.capStatuses[1])))
+        })
     ]
 
     // 撮影のたびに絵が変わらないよう、時刻も利用も固定する。
     static let now = Calendar.current.date(from: DateComponents(year: 2026, month: 7, day: 16, hour: 15, minute: 20))!
 
-    static func entries() -> [UsageEntry] {
-        let mix: [(project: String, agent: Agent, model: String, share: Double)] = [
-            ("/Users/me/Developer/tokfuel", .claude, "claude-opus-5-6", 1.0),
-            ("/Users/me/Developer/website", .claude, "claude-sonnet-5-6", 0.55),
-            ("/Users/me/Developer/tokfuel", .codex, "gpt-5.6-sol", 0.4),
-            ("/Users/me/Developer/api-server", .claude, "claude-opus-5-6", 0.3),
-            ("/Users/me/Developer/dotfiles", .claude, "claude-haiku-5-5", 0.05)
+    private static let personal = UsageAccount(agent: .claude)
+    private static let company = UsageAccount(agent: .claude, suffix: "enterprise")
+
+    private static func entries() -> [String: [UsageEntry]] {
+        let mix: [(account: UsageAccount, project: String, model: String, share: Double)] = [
+            (personal, "/Users/me/Developer/tokfuel", "claude-opus-5-6", 1.0),
+            (personal, "/Users/me/Developer/website", "claude-sonnet-5-6", 0.55),
+            (company, "/Users/me/Work/api-server", "claude-opus-5-6", 1.3),
+            (company, "/Users/me/Work/mobile-app", "claude-haiku-5-5", 0.2),
+            (UsageAccount(agent: .codex), "/Users/me/Developer/tokfuel", "gpt-5.6-sol", 0.7),
+            (UsageAccount(agent: .cursor), "/Users/me/Work/mobile-app", "composer-3", 0.3)
         ]
         let hours = [9, 10, 11, 13, 14, 15, 16, 17, 20]
         let calendar = Calendar.current
-        var entries: [UsageEntry] = []
-        for daysAgo in 0..<190 {
+        var entries: [String: [UsageEntry]] = [:]
+        for daysAgo in 0..<92 {
             let day = calendar.date(byAdding: .day, value: -daysAgo, to: calendar.startOfDay(for: now))!
             let isWeekend = calendar.isDateInWeekend(day)
             for (index, hour) in hours.enumerated() {
@@ -101,8 +103,8 @@ public enum ScreenshotRenderer {
                 for (order, part) in mix.enumerated() {
                     let wave = 0.6 + 0.4 * sin(Double(daysAgo * 5 + index * 3 + order * 7))
                     let cost = (isWeekend ? 0.3 : 1.6) * part.share * wave
-                    entries.append(UsageEntry(
-                        timestamp: time, agent: part.agent, project: part.project, model: part.model,
+                    entries[part.account.id, default: []].append(UsageEntry(
+                        timestamp: time, agent: part.account.agent, project: part.project, model: part.model,
                         tokens: TokenUsage(input: Int(cost * 9_000), cacheRead: Int(cost * 420_000),
                                            cacheWrite: Int(cost * 24_000), output: Int(cost * 7_000)),
                         reportedCost: cost))
@@ -113,28 +115,49 @@ public enum ScreenshotRenderer {
     }
 
     private struct FixtureSource: UsageSource {
-        let agent: Agent
-        let reading: SourceReading
+        let account: UsageAccount
+        var reading = SourceReading()
         let isAvailable = true
         let watchedPaths: [String] = []
         func load(isUserInitiated: Bool) async -> SourceReading { reading }
     }
 
-    static func fixtureStore(problem: SourceProblem? = nil, isEmpty: Bool = false) -> UsageStore {
+    private static func limits(_ windows: [(label: String, used: Double, resetsIn: Double, days: Double)],
+                               age: TimeInterval = 120) -> LimitStatus {
+        LimitStatus(windows: windows.map {
+            LimitStatus.Window(id: $0.label, label: $0.label, usedPercent: $0.used,
+                               resetsAt: now.addingTimeInterval($0.resetsIn * 3_600), duration: $0.days * 86_400)
+        }, checkedAt: now.addingTimeInterval(-age))
+    }
+
+    static func fixtureStore(problem: SourceProblem? = nil, isEmpty: Bool = false,
+                             showsNotice: Bool = false) -> UsageStore {
         let suite = "tokfuel-preview"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         defaults.set(false, forKey: UsageEventLog.enabledKey)
         let settings = AppSettings(defaults: defaults)
-        settings.dailyBudgetLimit = 40
-        settings.budgetLimit = 500
-        let all = isEmpty ? [] : entries()
-        var sources: [any UsageSource] = [Agent.claude, .codex].map { agent in
-            FixtureSource(agent: agent, reading: SourceReading(entries: all.filter { $0.agent == agent }))
-        }
-        if let problem {
-            sources.append(FixtureSource(agent: .cursor, reading: SourceReading(
-                problem: problem, lastSuccess: now.addingTimeInterval(-86_400 * 2))))
+        if !showsNotice { settings.acknowledgeAnalyticsNotice() }
+        settings.caps = [
+            UsageCap(name: "会社の Opus", accounts: [company.id], models: ["claude-opus*"], amount: 250),
+            UsageCap(accounts: [personal.id], period: .day, amount: 15)
+        ]
+        let entries = isEmpty ? [:] : entries()
+        var sources = isEmpty ? [] : [
+            FixtureSource(account: personal, reading: SourceReading(
+                entries: entries[personal.id] ?? [],
+                limits: limits([("5時間", 53, 2.2, 5.0 / 24), ("週", 24, 80, 7)]), plan: "Max")),
+            FixtureSource(account: company, reading: SourceReading(
+                entries: entries[company.id] ?? [], limits: limits([("利用額", 84, 370, 31)]), plan: "Enterprise")),
+            FixtureSource(account: UsageAccount(agent: .codex), reading: SourceReading(
+                entries: entries["codex"] ?? [],
+                limits: limits([("5時間", 12, 3.5, 5.0 / 24), ("週", 38, 60, 7)], age: 3 * 3_600), plan: "Plus"))
+        ]
+        if !isEmpty {
+            sources.append(FixtureSource(account: UsageAccount(agent: .cursor), reading: SourceReading(
+                entries: problem == nil ? entries["cursor"] ?? [] : [], problem: problem,
+                lastSuccess: problem == nil ? now : nil,
+                limits: problem == nil ? limits([("月", 41, 400, 31)]) : nil)))
         }
         let store = UsageStore(settings: settings, defaults: defaults, sources: sources, now: { now })
         store.refresh()
@@ -142,18 +165,50 @@ public enum ScreenshotRenderer {
         return store
     }
 
-    static var alertContent: BudgetAlertContent {
-        let (spend, limit) = (420.0, 500.0)
-        return BudgetAlertContent(
-            kind: .monthly, level: .warning, spend: spend, limit: limit,
-            message: BudgetMonitor.message(kind: .monthly, level: .warning, spend: spend, limit: limit)!)
+    /// メニューバーに出す値の選び方ごとに、明暗の両方を並べる。
+    private static func menuBar() -> NSWindow {
+        let images = MenuBarValue.allCases.map { value -> (String, NSImage) in
+            let store = fixtureStore()
+            if value == .none { store.settings.caps = [] }
+            store.settings.menuBarValue = value
+            return (value.label, MenuBarImage.make(store))
+        }
+        return window(VStack(spacing: 0) {
+            ForEach([ColorScheme.light, .dark], id: \.self) { scheme in
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(images, id: \.0) { label, image in
+                        HStack {
+                            Text(label).font(.caption).frame(width: 110, alignment: .leading)
+                            MenuBarImageView(image: image, isDark: scheme == .dark)
+                        }
+                    }
+                }
+                .padding(14)
+                .frame(width: 520, alignment: .leading)
+                .background(scheme == .light ? Color(white: 0.93) : Color(white: 0.16))
+                .environment(\.colorScheme, scheme)
+            }
+        })
     }
 
-    private static func usage(_ store: UsageStore, dark: Bool = false) throws -> Data {
-        let window = UsageWindow.make(store: store)
-        window.setFrameAutosaveName("")
-        window.setContentSize(NSSize(width: 720, height: 640))
-        return try capture(window, dark: dark)
+    /// 色を使う間の絵は、ウインドウではなくメニューバーの明暗に合わせて描かれる。その条件をここで作る。
+    private struct MenuBarImageView: NSViewRepresentable {
+        let image: NSImage
+        let isDark: Bool
+
+        func makeNSView(context: Context) -> NSImageView {
+            let view = NSImageView(image: image)
+            view.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
+            view.contentTintColor = .labelColor
+            return view
+        }
+
+        func updateNSView(_ view: NSImageView, context: Context) {}
+    }
+
+    private static func panel(_ store: UsageStore, dark: Bool = false) throws -> Data {
+        try capture(window(UsagePanel(store: store, updater: .shared, actions: PanelActions(),
+                                      maxHeight: 1_400)), dark: dark)
     }
 
     private static func settingsPane(_ pane: SettingsWindowController.Pane) throws -> Data {
@@ -162,31 +217,11 @@ public enum ScreenshotRenderer {
         return try capture(controller.window!)
     }
 
-    private static func panel(_ view: some View) -> NSWindow {
+    private static func window(_ view: some View) -> NSWindow {
         let window = NSWindow(contentViewController: NSHostingController(rootView: view))
         window.styleMask = [.titled, .closable]
+        window.title = ""
         return window
-    }
-
-    /// メニューは開いている間しか存在しないので、追跡中に割り込んで撮り、自分で閉じる。
-    private static func menu(_ store: UsageStore) throws -> Data {
-        let owner = StatusMenu(store: store, updater: .shared, onOpenUsage: { _ in }, onOpenSettings: {})
-        owner.menu.appearance = NSAppearance(named: .aqua)
-        var result: Data?
-        let timer = Timer(timeInterval: 0.6, repeats: false) { _ in
-            MainActor.assumeIsolated {
-                // 背景のガラスは別ウインドウで合成されるので、項目が載っているほうを選んで下地を塗る。
-                let window = NSApp.windows.first {
-                    $0.isVisible && $0.level == .popUpMenu && $0.className.contains("Menu")
-                }
-                result = window.flatMap { try? snapshot($0, background: .windowBackgroundColor) }
-                owner.menu.cancelTrackingWithoutAnimation()
-            }
-        }
-        RunLoop.current.add(timer, forMode: .eventTracking)
-        owner.menu.popUp(positioning: nil, at: NSPoint(x: 200, y: 900), in: nil)
-        guard let result else { throw CocoaError(.fileWriteUnknown) }
-        return result
     }
 
     private static func capture(_ window: NSWindow, dark: Bool = false) throws -> Data {
@@ -199,7 +234,7 @@ public enum ScreenshotRenderer {
         return try snapshot(window)
     }
 
-    private static func snapshot(_ window: NSWindow, background: NSColor? = nil) throws -> Data {
+    private static func snapshot(_ window: NSWindow) throws -> Data {
         guard let view = window.contentView?.superview ?? window.contentView else {
             throw CocoaError(.fileWriteUnknown)
         }
@@ -212,15 +247,6 @@ public enum ScreenshotRenderer {
             throw CocoaError(.fileWriteUnknown)
         }
         rep.size = size
-        if let background {
-            NSGraphicsContext.saveGraphicsState()
-            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-            window.effectiveAppearance.performAsCurrentDrawingAppearance {
-                background.setFill()
-                NSBezierPath(roundedRect: view.bounds, xRadius: 12, yRadius: 12).fill()
-            }
-            NSGraphicsContext.restoreGraphicsState()
-        }
         view.cacheDisplay(in: view.bounds, to: rep)
         guard let png = rep.representation(using: .png, properties: [:]) else {
             throw CocoaError(.fileWriteUnknown)

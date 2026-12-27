@@ -89,7 +89,7 @@ struct TestingEN: StaticPage {
 
             Text("Budget / Settings / other").fontWeight(.bold)
             List {
-                ListItem { Text("BudgetMonitor — monthly / daily thresholds and once-per-level alerts") }
+                ListItem { Text("BudgetMonitor — per-cap thresholds and once-per-level alerts") }
                 ListItem { Text("AppSettings — UserDefaults-backed settings") }
                 ListItem { Text("CSVExport — on-device CSV export") }
                 ListItem { Text("UpdateChecker — Releases polling and download boundary") }

@@ -4,15 +4,32 @@ import Foundation
 public struct UsageLedger: Sendable {
     public struct Slot: Sendable, Hashable {
         public let hour: Date
-        public let agent: Agent
+        public let account: String
         public let project: String?
         public let model: String
     }
 
-    struct Amount: Sendable {
-        var cost = 0.0
-        var tokens = 0
-        var hasUnpriced = false
+    public struct Amount: Sendable, Equatable {
+        public var cost = 0.0
+        public var tokens = 0
+        public var hasUnpriced = false
+
+        public init(cost: Double = 0, tokens: Int = 0, hasUnpriced: Bool = false) {
+            self.cost = cost
+            self.tokens = tokens
+            self.hasUnpriced = hasUnpriced
+        }
+
+        /// 金額がまったく分からない。0 円と書くと「無料」に読める。
+        public var isCostUnknown: Bool { hasUnpriced && cost == 0 }
+
+        public func value(_ metric: UsageMetric) -> Double { metric == .cost ? cost : Double(tokens) }
+
+        static func += (lhs: inout Amount, rhs: Amount) {
+            lhs.cost += rhs.cost
+            lhs.tokens += rhs.tokens
+            lhs.hasUnpriced = lhs.hasUnpriced || rhs.hasUnpriced
+        }
     }
 
     private let slots: [(slot: Slot, amount: Amount)]
@@ -20,7 +37,7 @@ public struct UsageLedger: Sendable {
 
     public static let empty = UsageLedger(entries: [])
 
-    public init(entries: [UsageEntry], calendar: Calendar = .current) {
+    public init(entries: [UsageEntry], extraRates: [String: ModelRate] = [:], calendar: Calendar = .current) {
         self.calendar = calendar
         var seen = Set<String>()
         var amounts: [Slot: Amount] = [:]
@@ -32,176 +49,110 @@ public struct UsageLedger: Sendable {
             let hour = hours[quarter]
                 ?? calendar.dateInterval(of: .hour, for: entry.timestamp)?.start ?? entry.timestamp
             hours[quarter] = hour
-            let slot = Slot(hour: hour, agent: entry.agent, project: entry.project, model: entry.model)
-            let cost = entry.cost
-            amounts[slot, default: Amount()].cost += cost ?? 0
-            amounts[slot, default: Amount()].tokens += entry.tokens.total
-            if cost == nil { amounts[slot]?.hasUnpriced = true }
+            let slot = Slot(hour: hour, account: entry.account, project: entry.project, model: entry.model)
+            let cost = entry.cost(extraRates: extraRates)
+            amounts[slot, default: Amount()] += Amount(cost: cost ?? 0, tokens: entry.tokens.total,
+                                                       hasUnpriced: cost == nil)
         }
         slots = amounts.map { ($0.key, $0.value) }.sorted { $0.slot.hour < $1.slot.hour }
     }
 
     public var isEmpty: Bool { slots.isEmpty }
-    public var firstDate: Date? { slots.first?.slot.hour }
 
-    private func slots(in interval: DateInterval) -> some Sequence<(slot: Slot, amount: Amount)> {
-        slots.lazy.filter { $0.slot.hour >= interval.start && $0.slot.hour < interval.end }
+    private func slots(
+        in interval: DateInterval, _ filter: UsageFilter
+    ) -> some Sequence<(slot: Slot, amount: Amount)> {
+        slots.lazy.filter {
+            $0.slot.hour >= interval.start && $0.slot.hour < interval.end && filter.includes($0.slot)
+        }
     }
 
-    public func cost(in interval: DateInterval) -> Double {
-        slots(in: interval).reduce(0) { $0 + $1.amount.cost }
+    public func total(in interval: DateInterval, _ filter: UsageFilter = .all) -> Amount {
+        slots(in: interval, filter).reduce(into: Amount()) { $0 += $1.amount }
     }
 
-    public func hasUnpriced(in interval: DateInterval) -> Bool {
-        slots(in: interval).contains { $0.amount.hasUnpriced }
-    }
+    public var models: [String] { Set(slots.map(\.slot.model)).sorted() }
 
     public enum Grouping: String, CaseIterable, Identifiable, Sendable {
-        case project, model, agent
+        case model, project
 
         public var id: String { rawValue }
-
-        public var label: String {
-            switch self {
-            case .project: return "プロジェクト"
-            case .model: return "モデル"
-            case .agent: return "エージェント"
-            }
-        }
-
-        func key(of slot: Slot) -> String {
-            switch self {
-            case .project: return slot.project ?? ""
-            case .model: return slot.model
-            case .agent: return slot.agent.rawValue
-            }
-        }
+        public var label: String { self == .model ? "モデル" : "プロジェクト" }
     }
 
     public struct Row: Identifiable, Sendable, Equatable {
         public let id: String
         public let title: String
-        public let cost: Double
+        /// 最も使ったアカウント。色分けに使う。
+        public let account: String
+        public let amount: Amount
         public let share: Double
-        public let tokens: Int
-        public let hasUnpriced: Bool
-
-        /// 金額がまったく分からない行。0 円と書くと「無料」に読める。
-        public var isCostUnknown: Bool { hasUnpriced && cost == 0 }
     }
 
-    public func rows(in interval: DateInterval, by grouping: Grouping) -> [Row] {
+    public func rows(in interval: DateInterval, by grouping: Grouping, metric: UsageMetric,
+                     _ filter: UsageFilter = .all) -> [Row] {
         var amounts: [String: Amount] = [:]
-        for (slot, amount) in slots(in: interval) {
-            let key = grouping.key(of: slot)
-            amounts[key, default: Amount()].cost += amount.cost
-            amounts[key, default: Amount()].tokens += amount.tokens
-            if amount.hasUnpriced { amounts[key]?.hasUnpriced = true }
+        var owners: [String: [String: Double]] = [:]
+        for (slot, amount) in slots(in: interval, filter) {
+            let key = grouping == .model ? slot.model : slot.project ?? ""
+            amounts[key, default: Amount()] += amount
+            owners[key, default: [:]][slot.account, default: 0] += amount.value(metric)
         }
-        let total = amounts.values.reduce(0) { $0 + $1.cost }
-        let titles = Self.titles(for: Array(amounts.keys), by: grouping)
+        let total = amounts.values.reduce(0) { $0 + $1.value(metric) }
+        let titles = grouping == .project ? Self.projectTitles(Array(amounts.keys)) : [:]
         return amounts.map { key, amount in
-            Row(id: key, title: titles[key] ?? key, cost: amount.cost,
-                share: total > 0 ? amount.cost / total : 0,
-                tokens: amount.tokens, hasUnpriced: amount.hasUnpriced)
+            Row(id: key, title: titles[key] ?? key,
+                account: owners[key]?.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key ?? "",
+                amount: amount, share: total > 0 ? amount.value(metric) / total : 0)
         }
-        .sorted { $0.cost == $1.cost ? $0.title < $1.title : $0.cost > $1.cost }
+        .sorted {
+            let (left, right) = ($0.amount.value(metric), $1.amount.value(metric))
+            if left != right { return left > right }
+            return $0.amount.tokens == $1.amount.tokens ? $0.title < $1.title : $0.amount.tokens > $1.amount.tokens
+        }
     }
 
-    static func titles(for keys: [String], by grouping: Grouping) -> [String: String] {
-        switch grouping {
-        case .model:
-            return [:]
-        case .agent:
-            return Dictionary(uniqueKeysWithValues: keys.map { ($0, Agent(rawValue: $0)?.displayName ?? $0) })
-        case .project:
-            let names = Dictionary(grouping: keys) { ($0 as NSString).lastPathComponent }
-            return Dictionary(uniqueKeysWithValues: keys.map { key in
-                guard !key.isEmpty else { return (key, "プロジェクト不明") }
-                let name = (key as NSString).lastPathComponent
-                guard (names[name]?.count ?? 0) > 1 else { return (key, name) }
-                let parent = ((key as NSString).deletingLastPathComponent as NSString).lastPathComponent
-                return (key, "\(parent)/\(name)")
-            })
+    static func projectTitles(_ keys: [String]) -> [String: String] {
+        let names = Dictionary(grouping: keys) { ($0 as NSString).lastPathComponent }
+        return Dictionary(uniqueKeysWithValues: keys.map { key in
+            guard !key.isEmpty else { return (key, "プロジェクト不明") }
+            let name = (key as NSString).lastPathComponent
+            guard (names[name]?.count ?? 0) > 1 else { return (key, name) }
+            let parent = ((key as NSString).deletingLastPathComponent as NSString).lastPathComponent
+            return (key, "\(parent)/\(name)")
+        })
+    }
+
+    /// `steps` ごとの、アカウント別の値。使わなかった刻みも 0 で埋める（埋めないと線が隣とつながる）。
+    public func series(steps: [Date], end: Date, metric: UsageMetric,
+                       _ filter: UsageFilter = .all) -> [String: [Double]] {
+        guard let first = steps.first else { return [:] }
+        var result: [String: [Double]] = [:]
+        var index = 0
+        for (slot, amount) in slots(in: DateInterval(start: first, end: max(end, first)), filter) {
+            while index < steps.count - 1, slot.hour >= steps[index + 1] { index += 1 }
+            result[slot.account, default: Array(repeating: 0, count: steps.count)][index] += amount.value(metric)
         }
+        return result.filter { $0.value.contains { $0 > 0 } }
     }
 
     public struct Detail: Sendable, Equatable {
         public let day: Date
-        public let agent: Agent
+        public let account: String
         public let project: String?
         public let model: String
-        public let cost: Double?
-        public let tokens: Int
+        public let amount: Amount
     }
 
     /// 書き出し用の明細。1 時間ごとでは細かすぎるので 1 日に畳む。
     public func details(in interval: DateInterval) -> [Detail] {
         var amounts: [Slot: Amount] = [:]
-        for (slot, amount) in slots(in: interval) {
-            let day = Slot(hour: calendar.startOfDay(for: slot.hour), agent: slot.agent,
-                           project: slot.project, model: slot.model)
-            amounts[day, default: Amount()].cost += amount.cost
-            amounts[day, default: Amount()].tokens += amount.tokens
-            if amount.hasUnpriced { amounts[day]?.hasUnpriced = true }
+        for (slot, amount) in slots(in: interval, .all) {
+            amounts[Slot(hour: calendar.startOfDay(for: slot.hour), account: slot.account,
+                         project: slot.project, model: slot.model), default: Amount()] += amount
         }
-        return amounts.map { slot, amount in
-            Detail(day: slot.hour, agent: slot.agent, project: slot.project, model: slot.model,
-                   cost: amount.hasUnpriced && amount.cost == 0 ? nil : amount.cost, tokens: amount.tokens)
-        }
-        .sorted {
-            ($0.day, $0.agent.rawValue, $0.project ?? "", $0.model)
-                < ($1.day, $1.agent.rawValue, $1.project ?? "", $1.model)
-        }
-    }
-
-    public struct Bar: Identifiable, Sendable, Equatable {
-        public let interval: DateInterval
-        public let cost: Double
-        /// 表で選んだ行が占めるぶん。選んでいなければ `cost` と同じ。
-        public let selectedCost: Double
-        public var id: Date { interval.start }
-    }
-
-    public func bars(for period: UsagePeriod, selecting key: String?, by grouping: Grouping) -> [Bar] {
-        let intervals = period.bars
-        var costs = [Double](repeating: 0, count: intervals.count)
-        var selected = costs
-        var index = 0
-        for (slot, amount) in slots(in: period.interval) {
-            while index < intervals.count - 1, slot.hour >= intervals[index].end { index += 1 }
-            costs[index] += amount.cost
-            if key == nil || grouping.key(of: slot) == key { selected[index] += amount.cost }
-        }
-        return intervals.indices.map {
-            Bar(interval: intervals[$0], cost: costs[$0], selectedCost: selected[$0])
-        }
-    }
-
-    /// 使った日だけの平均で、その日の同じ時刻まで。丸 1 日の平均と比べると、朝はいつも「少ない」になる。
-    /// 記録が 5 日に満たないうちは「いつも」と呼べないので nil。
-    public func typicalCost(until now: Date) -> Double? {
-        let today = calendar.startOfDay(for: now)
-        let elapsed = now.timeIntervalSince(today)
-        guard let start = calendar.date(byAdding: .day, value: -28, to: today) else { return nil }
-        var untilNow: [Date: Double] = [:]
-        for (slot, amount) in slots(in: DateInterval(start: start, end: today)) where amount.cost > 0 {
-            let day = calendar.startOfDay(for: slot.hour)
-            let offset = slot.hour.timeIntervalSince(day)
-            let portion = min(max((elapsed - offset) / 3600, 0), 1)
-            untilNow[day, default: 0] += amount.cost * portion
-        }
-        guard untilNow.count >= 5 else { return nil }
-        return untilNow.values.reduce(0, +) / Double(untilNow.count)
-    }
-
-    /// 途中の期間は、前の期間も同じだけ進んだところまでで比べる。
-    public func previousCost(for period: UsagePeriod, now: Date) -> Double? {
-        let previous = period.moved(by: -1).interval
-        let elapsed = min(now.timeIntervalSince(period.interval.start), previous.duration)
-        let end = now < period.interval.end ? previous.start.addingTimeInterval(max(elapsed, 0)) : previous.end
-        guard let firstDate, firstDate < end else { return nil }
-        let cost = cost(in: DateInterval(start: previous.start, end: end))
-        return cost > 0 ? cost : nil
+        return amounts.map { Detail(day: $0.hour, account: $0.account, project: $0.project, model: $0.model,
+                                    amount: $1) }
+            .sorted { ($0.day, $0.account, $0.project ?? "", $0.model) < ($1.day, $1.account, $1.project ?? "", $1.model) }
     }
 }

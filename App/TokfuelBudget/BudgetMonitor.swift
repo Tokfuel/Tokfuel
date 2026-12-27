@@ -1,22 +1,11 @@
 import Foundation
 import TokfuelCore
 import TokfuelSettings
+import TokfuelStore
 import UserNotifications
 
 @MainActor
 public enum BudgetMonitor {
-
-    /// 月が替わったら知らせ直すための目印（`2026-07`）。
-    public static func monthlyPeriodKey(now: Date = Date()) -> String {
-        String(LocalDay.string(from: now).prefix(7))
-    }
-
-    public enum Kind: String, Sendable {
-        case monthly, daily
-        public var scopeLabel: String { self == .daily ? "今日の" : "" }
-        public var periodLabel: String { self == .daily ? "今日" : "今月" }
-    }
-
     public struct Delivery: Equatable, Sendable {
         public var notification: Bool
         public var alertWindow: Bool
@@ -28,88 +17,43 @@ public enum BudgetMonitor {
         }
     }
 
-    public struct Message: Equatable, Sendable {
-        public var title: String
-        public var body: String
-
-        public init(title: String, body: String) {
-            self.title = title
-            self.body = body
-        }
-    }
-
     public static func delivery(for style: BudgetAlertStyle,
                                 notificationsAvailable: Bool = Self.notificationsAvailable) -> Delivery {
         Delivery(notification: style.usesNotification && notificationsAvailable,
                  alertWindow: style.usesAlertWindow)
     }
 
-    nonisolated public static func percent(spend: Double, limit: Double) -> Int {
-        guard limit > 0 else { return 0 }
-        return Int(spend / limit * 100)
+    public static func headline(for status: CapStatus) -> String {
+        status.level == .over
+            ? "「\(status.title)」のキャップを超えました" : "「\(status.title)」がキャップに近づいています"
     }
 
-    public static func message(kind: Kind, level: BudgetLevel, spend: Double, limit: Double) -> Message? {
-        let spendStr = Money.format(spend)
-        let limitStr = Money.format(limit)
-        switch level {
-        case .warning:
-            return Message(title: "\(kind.scopeLabel)利用額が上限に近づいています",
-                           body: "現在 \(spendStr) / 上限 \(limitStr)（\(percent(spend: spend, limit: limit))%）")
-        case .over:
-            return Message(title: "\(kind.scopeLabel)利用額が上限を超えました",
-                           body: "現在 \(spendStr) / 上限 \(limitStr)")
-        case .ok:
-            return nil
-        }
+    nonisolated static func percent(_ status: CapStatus) -> Int { Int(status.fraction * 100) }
+
+    /// 知らせ済みの段階をキャップと期間ごとに覚え、同じ段階では繰り返さない。
+    static func deliveryIfNeeded(for status: CapStatus, style: BudgetAlertStyle,
+                                 notificationsAvailable: Bool = Self.notificationsAvailable,
+                                 defaults: UserDefaults = .standard) -> Delivery? {
+        let period = LocalDay.string(from: status.interval.start)
+        var records = defaults.dictionary(forKey: recordKey) as? [String: String] ?? [:]
+        let id = status.id.uuidString
+        let known = records[id]?.split(separator: "|").map(String.init) ?? []
+        let notified = known.first == period
+            ? known.last.flatMap(Int.init).flatMap(BudgetLevel.init(rawValue:)) ?? .ok : .ok
+        guard status.level == .ok || status.level > notified else { return nil }
+        records[id] = "\(period)|\(status.level.rawValue)"
+        defaults.set(records, forKey: recordKey)
+        return status.level == .ok
+            ? nil : delivery(for: style, notificationsAvailable: notificationsAvailable)
     }
 
-    public static func dailyPeriodKey(now: Date = Date()) -> String {
-        LocalDay.string(from: now)
-    }
+    private static let recordKey = "notifiedCaps"
 
-    public static func deliveryIfNeeded(kind: Kind = .monthly, level: BudgetLevel, periodKey: String,
-                                        style: BudgetAlertStyle,
-                                        notificationsAvailable: Bool = Self.notificationsAvailable,
-                                        defaults: UserDefaults = .standard) -> Delivery? {
-        let levelKey = kind == .monthly ? "budgetNotifiedLevel" : "budgetNotifiedLevel-daily"
-        let periodStoreKey = kind == .monthly ? "budgetNotifiedPeriod" : "budgetNotifiedPeriod-daily"
-        let storedPeriod = defaults.string(forKey: periodStoreKey)
-        var storedLevel = BudgetLevel(rawValue: defaults.integer(forKey: levelKey)) ?? .ok
-        if storedPeriod != periodKey {
-            storedLevel = .ok
-        }
-
-        if level == .ok {
-            defaults.set(BudgetLevel.ok.rawValue, forKey: levelKey)
-            defaults.set(periodKey, forKey: periodStoreKey)
-            return nil
-        }
-        guard level > storedLevel else { return nil }
-
-        defaults.set(level.rawValue, forKey: levelKey)
-        defaults.set(periodKey, forKey: periodStoreKey)
-        return delivery(for: style, notificationsAvailable: notificationsAvailable)
-    }
-
-    @discardableResult
-    public static func notifyIfNeeded(kind: Kind = .monthly, level: BudgetLevel,
-                                      spend: Double, limit: Double, periodKey: String,
-                                      style: BudgetAlertStyle, playsSound: Bool) -> BudgetAlertContent? {
-        guard let delivery = deliveryIfNeeded(kind: kind, level: level,
-                                              periodKey: periodKey, style: style),
-              !delivery.isEmpty,
-              let message = message(kind: kind, level: level, spend: spend, limit: limit)
-        else { return nil }
-
-        if delivery.notification {
-            post(kind: kind, level: level, message: message, playsSound: playsSound)
-        }
-        if delivery.alertWindow {
-            return BudgetAlertContent(kind: kind, level: level, spend: spend,
-                                      limit: limit, message: message)
-        }
-        return nil
+    /// 最前面のウインドウで知らせるべきときだけ true。
+    public static func notifyIfNeeded(_ status: CapStatus, style: BudgetAlertStyle, playsSound: Bool) -> Bool {
+        guard let delivery = deliveryIfNeeded(for: status, style: style) else { return false }
+        if delivery.notification { post(status, playsSound: playsSound) }
+        return delivery.alertWindow
     }
 
     public static var notificationsAvailable: Bool {
@@ -124,18 +68,18 @@ public enum BudgetMonitor {
             .requestAuthorization(options: [.alert, .sound]) { @Sendable _, _ in }
     }
 
-    private static func post(kind: Kind, level: BudgetLevel, message: Message, playsSound: Bool) {
+    private static func post(_ status: CapStatus, playsSound: Bool) {
         guard notificationsAvailable else { return }
         let content = UNMutableNotificationContent()
-        content.title = message.title
-        content.body = message.body
+        content.title = headline(for: status)
+        content.body = "\(status.usedText) / \(status.limitText)（\(percent(status))%）"
         content.sound = playsSound ? .default : nil
-        let request = UNNotificationRequest(identifier: "budget-\(kind.rawValue)-\(level.rawValue)",
+        let request = UNNotificationRequest(identifier: "cap-\(status.id)-\(status.level.rawValue)",
                                             content: content, trigger: nil)
-        let kindKey = "budget-\(kind.rawValue)"
         UNUserNotificationCenter.current().add(request) { @Sendable error in
             guard error == nil else { return }
-            UsageEventLog.shared.log(.notificationShown, meta: ["kind": kindKey])
+            // キャップの名前には取引先名などが入りうるので、記録にも統計にも載せない。
+            UsageEventLog.shared.log(.notificationShown, meta: ["kind": "cap"])
         }
     }
 }

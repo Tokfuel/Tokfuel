@@ -38,21 +38,39 @@ struct UsageGuideEN: StaticPage {
             Text("Check from the menu bar").docsSubheading()
 
             Text("""
-            Today's cost sits next to the ⛽️ icon. Click it for a menu that compares today \
-            with your usual spending by this time and lists the projects that cost the most. \
-            Set a budget in Settings and the pump fills to the level of what remains. It turns \
-            orange near the limit and red past it, with one notification each time.
+            The remaining limit of each account — Claude, Codex, Cursor, and more — sits in the \
+            menu bar. It turns orange at 20% left and red at 5%. Settings can switch it to \
+            today's cost or tokens.
             """)
             .foregroundStyle(.secondary)
 
-            Text("Explore in the window").docsSubheading()
+            Text("Open it for details").docsSubheading()
 
             Text("""
-            Choose 使用状況を表示 (Show Usage) in the menu to open the window. Switch between day, \
-            week, month, and year, and use the arrows to move between periods. Break the table \
-            down by project, model, or agent. Select a row to highlight its share in the chart, \
-            or click a bar to open that day or month. The File menu exports the current period \
-            as CSV.
+            Click to see each account's remaining limits, time to reset, cost, and tokens. The \
+            vertical mark on a bar is where even use would put you. A trend chart and \
+            breakdowns by model and project follow; select an account to narrow them to it. \
+            Drag the panel off the menu bar to keep it open while you work. The menu at the top \
+            right exports the current period as CSV.
+            """)
+            .foregroundStyle(.secondary)
+
+            Text("Separate accounts").docsSubheading()
+
+            Text("""
+            Folders you split with CLAUDE_CONFIG_DIR or CODEX_HOME, such as \
+            ~/.claude-enterprise, are found automatically as separate accounts. Add folders in \
+            other places under アカウント (Accounts) in Settings, where you also choose names, \
+            colors, order, and what appears in the menu bar.
+            """)
+            .foregroundStyle(.secondary)
+
+            Text("Set caps").docsSubheading()
+
+            Text("""
+            Under キャップ (Caps) in Settings, choose accounts and models and set a daily, weekly, \
+            or monthly limit in cost or tokens. Tokfuel tells you once as you get close and once \
+            when you pass it. It never blocks usage.
             """)
             .foregroundStyle(.secondary)
 
@@ -76,8 +94,8 @@ struct UsageGuideEN: StaticPage {
             Text("Updates").docsSubheading()
 
             Text("""
-            When a newer version exists, an update item appears in the \
-            menu. Detection polls GitHub Releases at launch and every hour \
+            When a newer version exists, a notice appears at the \
+            top of the panel. Detection polls GitHub Releases at launch and every hour \
             after; the download starts only when you choose it.
             """)
             .foregroundStyle(.secondary)

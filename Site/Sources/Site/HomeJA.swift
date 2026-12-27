@@ -2,8 +2,8 @@ import Ignite
 
 struct HomeJA: StaticPage {
     var path = "/ja"
-    var title = "Tokfuel — AI コーディングのコストをメニューバーで"
-    var description = "AI コーディングのコストを、メニューバーから。ローカルオンリーの小さな SwiftUI macOS アプリ。"
+    var title = "Tokfuel — AI コーディングの残りとコストをメニューバーで"
+    var description = "AI コーディングの残りとコストを、メニューバーから。ローカルオンリーの小さな SwiftUI macOS アプリ。"
 
     var downloadURL = "https://github.com/Tokfuel/Tokfuel/releases/latest/download/Tokfuel-latest.dmg"
     var sourceURL = "https://github.com/Tokfuel/Tokfuel"
@@ -28,7 +28,7 @@ struct HomeJA: StaticPage {
                     .fontWeight(.bold)
                     .foregroundStyle(.white)
 
-                Text("AI コーディングのコストを、メニューバーから。")
+                Text("AI コーディングの残りとコストを、メニューバーから。")
                     .font(.lead)
                     .foregroundStyle(Color(hex: "#A1A1A6"))
                     .frame(maxWidth: 560)
@@ -51,7 +51,7 @@ struct HomeJA: StaticPage {
         .horizontalAlignment(.leading)
 
         Section {
-            Image("/images/screenshot.png", description: "1 週間のコストの推移とプロジェクト別の明細を示す Tokfuel の使用状況ウインドウ")
+            Image("/images/screenshot.png", description: "アカウントごとの上限の残り、コスト、トークン数を示す Tokfuel の画面")
                 .resizable()
                 .cornerRadius(12)
                 .frame(maxWidth: 720)
@@ -73,7 +73,7 @@ struct HomeJA: StaticPage {
                 プロンプトも Mac の外に出しません。 \
                 数少ない通信（任意の為替レート、Cursor があるときの公開価格表・ \
                 ダッシュボード API、アップデート確認、配布ビルドの Crashlytics と \
-                同意時のみの Analytics）はプライバシーのページに列挙しています。
+                オフにできる匿名の Analytics）はプライバシーのページに列挙しています。
                 """)
                 .frame(maxWidth: 640)
                 .foregroundStyle(.secondary)

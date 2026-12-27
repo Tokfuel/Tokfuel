@@ -5,7 +5,7 @@
 <h1 align="center">Tokfuel</h1>
 
 <p align="center">
-  <strong>See what AI coding costs you — from the menu bar.</strong>
+  <strong>See what's left and what it costs — from the menu bar.</strong>
 </p>
 
 <p align="center">
@@ -28,32 +28,39 @@
 ---
 
 <p align="center">
-  <img src="Assets/screenshot.png" alt="Screenshot of the usage window" width="720"/>
+  <img src="Assets/screenshot.png" alt="The usage panel that opens from the menu bar" width="440"/>
 </p>
 
 ## Features
 
-- ⛽️ **See at a glance whether you're overspending**
+- ⛽️ **See what's left of every service, right in the menu bar**
 
-  The menu bar shows today's cost. Set a budget and the fuel pump becomes a tank, filled to
-  the level of what remains. It turns orange near the limit and red past it, with a notification.
+  Tokfuel lines up the remaining limit of each account: Claude, Codex, Cursor, and more. It turns
+  orange at 20% left and red at 5%. You can show today's cost or tokens instead.
 
-- 📋 **See what you spent it on, in the menu**
+- 📊 **Open it for limits, cost, and tokens on one screen**
 
-  Click the icon for today's cost, how it compares with your usual spending by this time, and
-  the projects that cost the most.
+  Click the icon to see, per account, what's left of the 5-hour and weekly windows, when they reset,
+  and the cost and tokens used. The vertical mark on each bar is where even use would put you; a bar
+  shorter than the mark means you're going too fast. A trend chart and breakdowns by model and
+  project follow, and selecting an account narrows them to it.
 
-- 📊 **See when and on what, in the window**
+- 👥 **Count work and personal use separately**
 
-  View a day, week, month, or year next to a breakdown by project, model, or agent. Select a
-  row to highlight its share in the chart. Click a bar to open that day or month. Press ⇧⌘E to
-  export the current period as CSV.
+  Folders you split with `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, such as `~/.claude-enterprise`, are
+  found automatically as separate accounts. You choose their names, colors, order, and whether they
+  appear in the menu bar.
+
+- 🔔 **Caps for exactly what you want to watch**
+
+  Set a limit for chosen accounts and models: $250 a month on the company's Enterprise account, or
+  $20 a day on Opus. Caps work in cost or tokens. Tokfuel tells you once as you get close and once
+  when you pass it. It never blocks usage.
 
 - 🗂 **Keeps counting after history is deleted**
 
   Claude Code deletes history after 30 days. Tokfuel keeps only the fields it needs for up to
-  two years, so comparisons with last month and yearly totals don't shrink. It never stores
-  conversation content.
+  two years, so past totals don't shrink. It never stores conversation content.
 
 - 💱 **Five currencies**
 
@@ -64,18 +71,21 @@ The app's interface is in Japanese.
 
 ### Supported agents
 
-Agents found on your Mac are counted automatically. Turn one off under **エージェント** (Agents) in
+Agents found on your Mac are counted automatically. Turn one off under **アカウント** (Accounts) in
 Settings and Tokfuel stops reading its data.
 
-| Agent | Reads | Cost |
-|---|---|---|
-| Claude Code | `~/.claude/projects` | Official API prices |
-| Codex | `~/.codex/sessions` | Official API prices |
-| GitHub Copilot | `~/.copilot/session-state` | Official API prices |
-| Cursor | Cursor's usage API | Cursor's records and published prices |
-| OpenCode | Database in `~/.local/share/opencode` | OpenCode's records, or API prices if missing |
-| Grok Build | `~/.grok/sessions` | Grok Build's records |
-| Pi | `~/.pi/agent/sessions` | Pi's records, or API prices if missing |
+| Agent | Reads | Cost | Limits |
+|---|---|---|---|
+| Claude Code | `~/.claude/projects` and `~/.claude.json` | Official API prices | ○ |
+| Codex | `~/.codex/sessions` | Official API prices | ○ |
+| GitHub Copilot | `~/.copilot/session-state` | Official API prices | — |
+| Cursor | Cursor's usage API | Cursor's records and published prices | ○ |
+| OpenCode | Database in `~/.local/share/opencode` | OpenCode's records, or API prices if missing | — |
+| Grok Build | `~/.grok/sessions` | Grok Build's records | — |
+| Pi | `~/.pi/agent/sessions` | Pi's records, or API prices if missing | — |
+
+Limits are the values each agent last received. Claude Code and Codex update them only while you use
+them, so Tokfuel shows their age once they are more than 30 minutes old.
 
 Amounts are estimates at public API prices, not what a flat-rate plan bills you. A model with no
 known price shows "—" and is left out of the total. Cursor usage covered by your plan isn't
@@ -88,11 +98,11 @@ Prompts and usage history never leave your Mac. Tokfuel connects only in these c
 | Destination | When | What is sent |
 |---|---|---|
 | GitHub Releases | At launch and every hour | Nothing (update check only) |
-| Cursor's usage API | When you're signed in to Cursor | Cursor's credentials and a date range |
+| Cursor's usage API | When you're signed in to Cursor | Cursor's credentials and a date range (credentials only for the plan allowance) |
 | Cursor's price table | Once a day, if Cursor is installed | Nothing |
 | Frankfurter | Once a day, unless showing US dollars | Nothing |
 | Firebase Crashlytics | When a distributed build crashes | Crash diagnostics |
-| Firebase Analytics | Distributed builds, only if you allow it | App actions (anonymous) |
+| Firebase Analytics | Distributed builds; on by default, off in Settings | App actions (anonymous) |
 
 See the [Privacy Policy](Docs/legal/PRIVACY.md) and [Terms](Docs/legal/TERMS.md).
 
@@ -151,6 +161,8 @@ flowchart TB
 
   Cursor --> Core
   Agents --> Core
+  Budget --> Store
+  Budget --> Settings
   Budget --> Core
   Settings --> Core
   Analytics --> Core

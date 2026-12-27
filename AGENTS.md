@@ -6,10 +6,10 @@
 
 ## これは何か
 
-**Tokfuel** は、AI コーディングエージェントの使用履歴を読み、かかったコストをメニューバーで教える
+**Tokfuel** は、AI コーディングエージェントの上限の残り、コスト、トークン数をメニューバーで見せる
 ネイティブの macOS アプリ。Claude Code、Codex、Cursor、OpenCode、GitHub Copilot、Grok Build、Pi に対応する。
 フックも手動のトークン登録も要らず、これらのツールがローカルに残しているデータを読むだけでよい。画面は
-「ひと目の確認はメニュー、分析はウインドウ」に分ける（[ADR-0003](Docs/adr/0003-native-usage-ledger/0003-native-usage-ledger.ja.md)）。
+「メニューバーで各アカウントの残りがひと目で分かり、開けば詳細がひと目で分かる」ことを軸にする（[ADR-0003](Docs/adr/0003-native-usage-ledger/0003-native-usage-ledger.ja.md)）。
 アプリ関連は
 [`App/`](App/) 配下に置く（実行ファイル [`App/Tokfuel/`](App/Tokfuel/)、SPM レイヤー
 [`App/TokfuelCore/`](App/TokfuelCore/) など、検証は [`App/Tests/`](App/Tests/) —
@@ -52,18 +52,19 @@ UT [`UnitTests/`](App/Tests/UnitTests/)、IT [`IntegrationTests/`](App/Tests/Int
    3. Cursor がインストール済みでサインインもされているときは、`CursorDashboardService` が
       Cursor のダッシュボード使用量 API（`api2.cursor.sh`）を呼ぶ。認証には Cursor がローカルの
       `state.vscdb` に保存済みのセッショントークンをそのまま使う。リクエストに載るのはこの
-      認証ヘッダと日付範囲だけで、プロンプトやローカルのトランスクリプトは送らない。失敗した
+      認証ヘッダと日付範囲だけ（契約の利用枠を問い合わせるときは認証ヘッダだけ）で、プロンプトやローカルのトランスクリプトは送らない。失敗した
       場合は、前回までに取得した分をいつの時点のものか添えて表示する。
    4. `UpdateChecker` が公開の GitHub Releases API
       （`api.github.com/repos/Tokfuel/Tokfuel/releases/latest`）を起動時に 1 回、以後 1 時間
       ごとにポーリングして新しいバージョンを検知する。リリースアセットのダウンロードは、
-      ユーザーがメニューの「アップデート」を選んだときだけ GitHub から
+      ユーザーが画面の「アップデート」を選んだときだけ GitHub から
       行う。これらのリクエストに使用状況データ、トランスクリプト、識別子は載らない。
    5. **配布ビルドのみ**（`Scripts/release.sh` の `-DTOKFUEL_DISTRIBUTION`）、
       Firebase Crashlytics へクラッシュレポートを送る（同意プロンプトなし。プロンプトや
       コストは載せない）。開発用ビルドでは `FirebaseApp.configure()` を呼ばない。
-   6. **配布ビルドかつ**ユーザーが Analytics に同意したときだけ、Firebase Analytics へ
-      匿名のアプリ UI イベントを送る（デフォルト OFF。送信面は `AnalyticsService` に集約）。
+   6. **配布ビルドかつ**ユーザーがオフにしていないときだけ、Firebase Analytics へ匿名のアプリ UI イベントを
+      送る（デフォルト ON。最初に開いた画面で知らせ、その場で断れる。以前に断った人には送らない。送信面は
+      `AnalyticsService` に集約）。アカウントとキャップの名前は、匿名の統計にも操作ログにも載せない。
 2. **ゼロセットアップの維持**：アプリは Claude Code のトランスクリプトを直接読む。機能を
    動かすために、フック、外部ツールのインストール、Claude Code 側の設定を要求しない。自動で分かる
    ことを初回の設定で尋ねない。
@@ -95,7 +96,7 @@ CI（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）が、`App/Tokfuel
 [`ui-preview.yml`](.github/workflows/ui-preview.yml) の `ORDER` / `screen_title`）も更新して、
 `ui-preview 📸` ラベルが新しい状態を実際に描画できるようにする。`ORDER` とのずれはテストが落とす。
 UI は標準の部品を優先し、迷ったら [HIG](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos)
-に従う。オレンジと赤は予算の警告だけに使う。
+に従う。オレンジと赤は上限とキャップの警告だけに使う。
 実装手順のチェックリストは [`implementation`](.agents/skills/implementation/SKILL.md) スキルに
 ある。
 

@@ -6,28 +6,22 @@ import TokfuelSettings
 @MainActor
 public final class UsageStore: ObservableObject {
     @Published public private(set) var ledger = UsageLedger.empty
-    @Published public private(set) var problems: [Agent: SourceProblem] = [:]
-    @Published private var lastSuccesses: [Agent: Date] = [:]
-    /// 一度も読み終えていない間だけ「読み込み中」を出し、以後の更新は静かに差し替える。
-    @Published public private(set) var hasLoaded = false
+    @Published private var readings: [String: SourceReading] = [:]
+    @Published public private(set) var lastRefresh: Date?
 
-    @Published public var period: UsagePeriod { didSet { if period != oldValue { selection = nil } } }
-    @Published public var grouping: UsageLedger.Grouping {
-        didSet {
-            guard grouping != oldValue else { return }
-            selection = nil
-            defaults.set(grouping.rawValue, forKey: Self.groupingKey)
-        }
-    }
-    @Published public var selection: UsageLedger.Row.ID?
+    @Published public var range: UsageRange { didSet { defaults.set(range.rawValue, forKey: Self.rangeKey) } }
+    @Published public var metric: UsageMetric { didSet { defaults.set(metric.rawValue, forKey: Self.metricKey) } }
+    /// カードを選ぶと、下のグラフと内訳をそのアカウントだけに絞る。
+    @Published public var focusedAccount: String?
 
     public let settings: AppSettings
     private let defaults: UserDefaults
     private var sources: [any UsageSource]
     private var generation = 0
-    private let now: () -> Date
+    public let now: () -> Date
 
-    private static let groupingKey = "usageGrouping"
+    private static let rangeKey = "usageRange"
+    private static let metricKey = "usageMetric"
 
     public init(settings: AppSettings = .shared, defaults: UserDefaults = .standard,
                 sources: [any UsageSource], now: @escaping () -> Date = Date.init) {
@@ -35,8 +29,8 @@ public final class UsageStore: ObservableObject {
         self.defaults = defaults
         self.sources = sources
         self.now = now
-        period = UsagePeriod(.week, containing: now())
-        grouping = UsageLedger.Grouping(rawValue: defaults.string(forKey: Self.groupingKey) ?? "") ?? .project
+        range = UsageRange(rawValue: defaults.string(forKey: Self.rangeKey) ?? "") ?? .week
+        metric = UsageMetric(rawValue: defaults.string(forKey: Self.metricKey) ?? "") ?? .cost
     }
 
     public func replaceSources(_ sources: [any UsageSource]) {
@@ -44,20 +38,28 @@ public final class UsageStore: ObservableObject {
         refresh()
     }
 
+    /// 一度も読み終えていない間だけ「読み込み中」を出し、以後の更新は静かに差し替える。
+    public var hasLoaded: Bool { lastRefresh != nil }
+
     private var includedSources: [any UsageSource] {
-        sources.filter { settings.isIncluded($0.agent) && $0.isAvailable }
+        sources.filter { settings.isIncluded($0.account) && $0.isAvailable }
     }
 
     /// まだ入っていないエージェントの場所も見張り、入れた直後の利用から数える。
     public var watchedPaths: [String] {
-        sources.filter { settings.isIncluded($0.agent) }.flatMap(\.watchedPaths)
+        sources.filter { settings.isIncluded($0.account) }.flatMap(\.watchedPaths)
     }
 
-    public func isDetected(_ agent: Agent) -> Bool {
-        sources.contains { $0.agent == agent && $0.isAvailable }
-    }
+    /// この Mac で見つかったもの。数から外したものも、設定で戻せるように含める。
+    public var detectedAccounts: [UsageAccount] { ordered(sources.filter(\.isAvailable).map(\.account)) }
+    public var accounts: [UsageAccount] { ordered(includedSources.map(\.account)) }
 
-    public var hasDetectedAgents: Bool { !includedSources.isEmpty }
+    private func ordered(_ accounts: [UsageAccount]) -> [UsageAccount] {
+        let ranks = Dictionary(settings.accountOrder.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        return accounts.enumerated().sorted {
+            (ranks[$0.element.id] ?? .max, $0.offset) < (ranks[$1.element.id] ?? .max, $1.offset)
+        }.map(\.element)
+    }
 
     @discardableResult
     public func refresh(isUserInitiated: Bool = false) -> Task<Void, Never> {
@@ -66,123 +68,161 @@ public final class UsageStore: ObservableObject {
         let sources = includedSources
         // 前回の読み込みは止めない。読み取った続きの位置は次に引き継がれるので、捨てると二度手間になる。
         return Task {
-            let readings = await withTaskGroup(of: (Agent, SourceReading).self) { group in
+            let readings = await withTaskGroup(of: (String, SourceReading).self) { group in
                 for source in sources {
-                    group.addTask { (source.agent, await source.load(isUserInitiated: isUserInitiated)) }
+                    group.addTask { (source.account.id, await source.load(isUserInitiated: isUserInitiated)) }
                 }
-                var byAgent: [Agent: SourceReading] = [:]
-                for await (agent, reading) in group { byAgent[agent] = reading }
-                return byAgent
+                var byAccount: [String: SourceReading] = [:]
+                for await (id, reading) in group { byAccount[id] = reading }
+                return byAccount
             }
-            let entries = readings.values.flatMap(\.entries)
+            let order = sources.map(\.account.id)
             let ledger = await Task.detached(priority: .userInitiated) {
-                UsageLedger(entries: entries)
+                // 同じ記録が 2 つのフォルダにあるとき、どちらの分にするかが更新のたびに変わらないよう順を守る。
+                let entries = order.flatMap { id in
+                    (readings[id]?.entries ?? []).map { entry in
+                        var entry = entry
+                        entry.account = id
+                        return entry
+                    }
+                }
+                let rates = readings.values.reduce(into: [:]) { $0.merge($1.rates) { first, _ in first } }
+                return UsageLedger(entries: entries, extraRates: rates)
             }.value
             guard generation == self.generation else { return }
             self.ledger = ledger
-            self.problems = readings.compactMapValues(\.problem)
-            self.lastSuccesses = readings.compactMapValues(\.lastSuccess)
-            self.hasLoaded = true
+            self.readings = readings.mapValues { reading in
+                var reading = reading
+                reading.entries = []
+                return reading
+            }
+            if let focusedAccount, readings[focusedAccount] == nil { self.focusedAccount = nil }
+            self.lastRefresh = self.now()
         }
     }
 
+    public func limits(of account: UsageAccount) -> LimitStatus? { readings[account.id]?.limits }
+    public func plan(of account: UsageAccount) -> String? { readings[account.id]?.plan }
+    public func problem(of account: UsageAccount) -> SourceProblem? { readings[account.id]?.problem }
+
     /// 失敗している間も前回までの金額は出し続けるので、それがいつの数字かを添える。
-    public func problemDescription(for agent: Agent) -> String? {
-        guard let problem = problems[agent] else { return nil }
-        guard let date = lastSuccesses[agent] else { return "\(problem.message)。" }
+    public func problemDescription(of account: UsageAccount) -> String? {
+        guard let problem = problem(of: account) else { return nil }
+        guard let date = readings[account.id]?.lastSuccess else { return "\(problem.message)。" }
         let format = Date.FormatStyle(locale: Locale(identifier: "ja_JP")).month().day().hour().minute()
         return "\(problem.message)。\(date.formatted(format)) までの分を表示しています。"
     }
 
+    /// まだ一度も取れていないものを 0 と書くと「使っていない」に読める。
+    public func isUnknown(_ account: UsageAccount) -> Bool {
+        guard let reading = readings[account.id] else { return true }
+        return reading.problem != nil && reading.lastSuccess == nil
+    }
+
     // 日付が変わると「今日」が動くので、値を覚えずそのつど今の時刻から求める。
 
-    private var today: UsagePeriod { UsagePeriod(.day, containing: now()) }
-    private var thisMonth: UsagePeriod { UsagePeriod(.month, containing: now()) }
+    public var interval: DateInterval { range.interval(now: now()) }
+    private var filter: UsageFilter { UsageFilter(accounts: focusedAccount.map { [$0] } ?? []) }
 
-    public var todayCost: Double { ledger.cost(in: today.interval) }
-    public var monthCost: Double { ledger.cost(in: thisMonth.interval) }
+    public var total: UsageLedger.Amount { ledger.total(in: interval) }
 
-    /// 数えている中に 1 つでも取れているものがあれば、その合計は意味を持つ。全滅なら 0 円は誤情報になる。
-    public var isCostUnknown: Bool {
-        let agents = includedSources.map(\.agent)
-        return !hasLoaded || (!agents.isEmpty && agents.allSatisfy { problems[$0] != nil } && ledger.isEmpty)
+    public func amount(of account: UsageAccount) -> UsageLedger.Amount {
+        ledger.total(in: interval, UsageFilter(accounts: [account.id]))
     }
 
-    public func topProjectsToday(limit: Int) -> [UsageLedger.Row] {
-        Array(ledger.rows(in: today.interval, by: .project).filter { $0.cost > 0 }.prefix(limit))
+    public func today(of account: UsageAccount) -> UsageLedger.Amount {
+        ledger.total(in: UsageRange.today.interval(now: now()), UsageFilter(accounts: [account.id]))
     }
 
-    public var periodCost: Double { ledger.cost(in: period.interval) }
-    public var rows: [UsageLedger.Row] { ledger.rows(in: period.interval, by: grouping) }
-    public var bars: [UsageLedger.Bar] { ledger.bars(for: period, selecting: selection, by: grouping) }
-    public var isCurrentPeriod: Bool { period.contains(now()) }
-    public var periodTitle: String { period.title(now: now()) }
-
-    public var canGoBack: Bool {
-        guard let first = ledger.firstDate else { return false }
-        return first < period.interval.start
+    public func rows(by grouping: UsageLedger.Grouping) -> [UsageLedger.Row] {
+        ledger.rows(in: interval, by: grouping, metric: metric, filter)
     }
 
-    /// 「今日」を開いたまま日をまたいだら、新しい今日へ進める。過去を見ている人の画面は動かさない。
-    public func followDayChange() {
-        let justBefore = Calendar.current.startOfDay(for: now()).addingTimeInterval(-1)
-        if period.contains(justBefore) { goToCurrent() }
+    public struct Series: Identifiable {
+        public let account: UsageAccount
+        public let values: [Double]
+        public var id: String { account.id }
     }
 
-    public func go(by value: Int) { period = period.moved(by: value) }
-    public func goToCurrent() { period = UsagePeriod(period.unit, containing: now()) }
+    public var steps: [Date] { range.steps(now: now()) }
 
-    /// 過去を見ていても、その期間の頭を保ったまま単位だけを変える。今を含むなら今のままにする。
-    public func show(_ unit: UsagePeriod.Unit) {
-        period = UsagePeriod(unit, containing: isCurrentPeriod ? now() : period.interval.start)
+    public var series: [Series] {
+        let values = ledger.series(steps: steps, end: interval.end, metric: metric, filter)
+        return accounts.compactMap { account in values[account.id].map { Series(account: account, values: $0) } }
     }
 
-    public func open(_ bar: DateInterval) {
-        guard let finer = period.unit.finer, bar.start <= now() else { return }
-        period = UsagePeriod(finer, containing: bar.start)
+    public var capStatuses: [CapStatus] { settings.caps.filter { $0.amount > 0 }.map(status) }
+
+    private func status(of cap: UsageCap) -> CapStatus {
+        let interval = cap.period.interval(containing: now())
+        let used = ledger.total(in: interval, cap.filter)
+        return CapStatus(cap: cap, title: title(of: cap), used: used.value(cap.metric),
+                         limit: cap.metric == .cost ? settings.usd(cap.amount) : cap.amount,
+                         hasUnpriced: cap.metric == .cost && used.hasUnpriced, interval: interval)
     }
 
-    public func showToday(project: UsageLedger.Row.ID?) {
-        period = today
-        guard let project else { return }
-        grouping = .project
-        selection = project
+    /// 名前を付けなくても、何を見張っているかが読めるようにする。
+    public func title(of cap: UsageCap) -> String {
+        guard cap.name.isEmpty else { return cap.name }
+        let names = Dictionary(detectedAccounts.map { ($0.id, settings.name(of: $0)) }, uniquingKeysWith: { $1 })
+        let accounts = cap.accounts.map { names[$0] ?? $0 }.sorted()
+        let models = cap.models.map(Self.modelTitle).sorted()
+        let targets = (accounts.isEmpty ? [] : [accounts.joined(separator: "、")])
+            + (models.isEmpty ? [] : [models.joined(separator: "、")])
+        return "\(targets.isEmpty ? "すべて" : targets.joined(separator: " / "))・\(cap.period.label)"
     }
 
-    public struct Comparison: Equatable {
-        public let difference: Double
-        public let baseline: String
-        /// 1 割に満たない差を「多い」「少ない」と言うと、毎日どちらかに揺れて意味を失う。
-        public let isSimilar: Bool
+    /// `claude-opus*` → `Opus 全般`。
+    public nonisolated static func modelTitle(_ model: String) -> String {
+        guard model.hasSuffix("*") else { return model }
+        let name = model.dropLast().split(separator: "-").last.map(String.init) ?? model
+        return "\(name.prefix(1).uppercased() + name.dropFirst()) 全般"
+    }
 
-        init(cost: Double, reference: Double, baseline: String) {
-            difference = cost - reference
-            self.baseline = baseline
-            isSimilar = abs(difference) < reference * 0.1
+    public struct MenuBarItem: Equatable {
+        public let account: UsageAccount
+        /// 同じエージェントのアカウントが並ぶときに見分ける頭文字。
+        public var mark: String?
+        public let text: String
+        /// 残り（または使用済み）の割合。上限の無いものは nil。
+        public let gauge: Double?
+        public let level: BudgetLevel
+    }
+
+    public var menuBarItems: [MenuBarItem] {
+        guard settings.menuBarValue != .none else { return [] }
+        let shown = accounts.filter(settings.isInMenuBar)
+        return shown.map { account in
+            var item = menuBarItem(for: account)
+            if shown.filter({ $0.agent == account.agent }).count > 1 { item.mark = mark(of: account) }
+            return item
         }
     }
 
-    public var todayComparison: Comparison? {
-        ledger.typicalCost(until: now()).map {
-            Comparison(cost: todayCost, reference: $0, baseline: "いつものこの時刻")
-        }
+    /// 「Claude Enterprise」なら E。エージェント名は印で分かるので飛ばす。
+    private func mark(of account: UsageAccount) -> String? {
+        var name = settings.name(of: account)
+        if name.hasPrefix(account.agent.shortName) { name = String(name.dropFirst(account.agent.shortName.count)) }
+        return name.trimmingCharacters(in: .whitespaces).first.map { $0.uppercased() }
     }
 
-    public var periodComparison: Comparison? {
-        if period.unit == .day, isCurrentPeriod { return todayComparison }
-        return ledger.previousCost(for: period, now: now()).map {
-            Comparison(cost: periodCost, reference: $0, baseline: previousName)
+    private func menuBarItem(for account: UsageAccount) -> MenuBarItem {
+        if settings.menuBarValue == .limit, let window = limits(of: account)?.tightest(at: now()) {
+            let shown = settings.showsRemaining ? window.remaining(at: now()) : window.used(at: now())
+            return MenuBarItem(account: account, text: "\(Int(shown.rounded()))%", gauge: shown / 100,
+                               level: Self.level(of: window, at: now()))
         }
+        let amount = today(of: account)
+        let text = isUnknown(account) ? "—"
+            : settings.menuBarValue == .tokens ? TokenUsage.format(amount.tokens)
+            : amount.isCostUnknown ? "—" : Money.format(amount.cost)
+        return MenuBarItem(account: account, text: text, gauge: nil, level: .ok)
     }
 
-    private var previousName: String {
-        let name: String
-        switch period.unit {
-        case .day: return "前の日"
-        case .week: name = isCurrentPeriod ? "先週" : "前の週"
-        case .month: name = isCurrentPeriod ? "先月" : "前の月"
-        case .year: name = isCurrentPeriod ? "去年" : "前の年"
-        }
-        return isCurrentPeriod ? "\(name)の同じ時点" : name
+    public nonisolated static func level(of window: LimitStatus.Window, at now: Date) -> BudgetLevel {
+        let remaining = window.remaining(at: now)
+        return remaining <= 5 ? .over : remaining <= 20 ? .warning : .ok
     }
+
+    public var worstCapLevel: BudgetLevel { capStatuses.map(\.level).max() ?? .ok }
 }

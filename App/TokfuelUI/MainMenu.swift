@@ -8,14 +8,9 @@ public protocol MainMenuActions {
     func showAbout(_ sender: Any?)
     func exportCSV(_ sender: Any?)
     func reload(_ sender: Any?)
-    func goBack(_ sender: Any?)
-    func goForward(_ sender: Any?)
-    func goToCurrent(_ sender: Any?)
-    func showUnit(_ sender: NSMenuItem)
     func openHelp(_ sender: Any?)
 }
 
-/// ウインドウでできることは、すべてここからもできるようにする。
 @MainActor
 public enum MainMenu {
     public static func make(target: any MainMenuActions) -> NSMenu {
@@ -65,26 +60,13 @@ public enum MainMenu {
             system("ペースト", #selector(NSText.paste), "v"),
             system("すべてを選択", #selector(NSText.selectAll), "a")
         ])
-        let units = UsagePeriod.Unit.allCases.enumerated().map { index, unit in
-            let item = own(unit.label, #selector(MainMenuActions.showUnit), "\(index + 1)")
-            item.tag = index
-            return item
-        }
-        _ = add("表示", units + [
-            .separator(),
-            own("前の期間", #selector(MainMenuActions.goBack), "["),
-            own("次の期間", #selector(MainMenuActions.goForward), "]"),
-            own("現在の期間", #selector(MainMenuActions.goToCurrent), "t"),
-            .separator(),
-            own("再読み込み", #selector(MainMenuActions.reload), "r"),
-            .separator(),
-            system("フルスクリーンにする", #selector(NSWindow.toggleFullScreen), "f", [.command, .control])
+        _ = add("表示", [
+            own("使用状況", #selector(MainMenuActions.showUsage), "0"),
+            own("今すぐ更新", #selector(MainMenuActions.reload), "r")
         ])
         NSApp.windowsMenu = add("ウインドウ", [
             system("しまう", #selector(NSWindow.performMiniaturize), "m"),
-            system("拡大／縮小", #selector(NSWindow.performZoom)),
-            .separator(),
-            own("使用状況", #selector(MainMenuActions.showUsage), "0")
+            system("拡大／縮小", #selector(NSWindow.performZoom))
         ])
         NSApp.helpMenu = add("ヘルプ", [own("Tokfuel ヘルプ", #selector(MainMenuActions.openHelp), "?")])
         return main

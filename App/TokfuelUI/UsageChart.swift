@@ -5,154 +5,112 @@ import TokfuelStore
 
 struct UsageChart: View {
     @ObservedObject var store: UsageStore
-    let currency: DisplayCurrency
-    @State private var hovered: UsageLedger.Bar.ID?
+    @State private var hovered: Date?
+
+    private struct Point: Identifiable {
+        let id: String
+        let account: String
+        let date: Date
+        let value: Double
+    }
+
+    private var currency: DisplayCurrency { Money.currentCurrency() }
+
+    private func shown(_ value: Double) -> Double {
+        store.metric == .cost
+            ? Money.displayAmount(forUSD: value, currency: currency, rate: Money.currentRate()) : value
+    }
 
     var body: some View {
-        let bars = store.bars
-        let unit = store.period.unit
-        Chart {
-            ForEach(bars) { bar in
-                BarMark(x: .value("時期", bar.interval.start, unit: unit.barComponent),
-                        y: .value("コスト", amount(bar.selectedCost)))
-                    .foregroundStyle(Color.accentColor)
-                    .opacity(opacity(of: bar))
-                    .accessibilityLabel(Self.label(for: bar.interval, unit: unit))
-                    .accessibilityValue(Money.format(bar.cost))
-                if bar.selectedCost < bar.cost {
-                    BarMark(x: .value("時期", bar.interval.start, unit: unit.barComponent),
-                            y: .value("コスト", amount(bar.cost - bar.selectedCost)))
-                        .foregroundStyle(Color.secondary.opacity(0.25))
-                        .accessibilityHidden(true)
-                }
+        let steps = store.steps
+        let series = store.series
+        let points = series.flatMap { series in
+            zip(steps, series.values).map { date, value in
+                Point(id: "\(series.id)|\(date.timeIntervalSince1970)", account: series.id,
+                      date: date, value: shown(value))
             }
-            if let bar = bars.first(where: { $0.id == hovered }), bar.cost > 0 {
-                // 吹き出しをつけるためだけの透明な印。
-                RectangleMark(x: .value("時期", bar.interval.start, unit: unit.barComponent),
-                              yStart: .value("コスト", amount(bar.cost)), yEnd: .value("コスト", amount(bar.cost)))
-                    .opacity(0)
-                    .annotation(position: .top, spacing: 4,
-                                overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                        callout(for: bar, unit: unit)
+        }
+        VStack(alignment: .leading, spacing: 6) {
+            caption(steps: steps, series: series)
+            Chart {
+                ForEach(points) { point in
+                    let color = store.color(of: point.account)
+                    AreaMark(x: .value("日時", point.date), y: .value("利用", point.value),
+                             series: .value("アカウント", point.account), stacking: .unstacked)
+                        .foregroundStyle(color.opacity(0.14))
+                        .interpolationMethod(.monotone)
+                    LineMark(x: .value("日時", point.date), y: .value("利用", point.value),
+                             series: .value("アカウント", point.account))
+                        .foregroundStyle(color)
+                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .interpolationMethod(.monotone)
+                    if steps.count == 1 {
+                        PointMark(x: .value("日時", point.date), y: .value("利用", point.value))
+                            .foregroundStyle(color)
                     }
-                    .accessibilityHidden(true)
-            }
-        }
-        .chartXScale(domain: store.period.interval.start...store.period.interval.end)
-        .chartXAxis { xAxis(unit: unit) }
-        .chartYAxis { yAxis }
-        .chartOverlay { proxy in pointerLayer(proxy: proxy, bars: bars) }
-        .animation(.snappy(duration: 0.25), value: store.selection)
-        .accessibilityLabel("\(store.periodTitle)のコストの推移")
-    }
-
-    private func opacity(of bar: UsageLedger.Bar) -> Double {
-        hovered == nil || hovered == bar.id ? 1 : 0.5
-    }
-
-    private func callout(for bar: UsageLedger.Bar, unit: UsagePeriod.Unit) -> some View {
-        VStack(spacing: 0) {
-            Text(Self.label(for: bar.interval, unit: unit)).foregroundStyle(.secondary)
-            Text(Money.format(bar.cost)).fontWeight(.medium).monospacedDigit()
-        }
-        .font(.callout)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(.background, in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
-    }
-
-    @AxisContentBuilder
-    private func xAxis(unit: UsagePeriod.Unit) -> some AxisContent {
-        switch unit {
-        case .day:
-            AxisMarks(values: .stride(by: .hour, count: 6)) { value in
-                AxisGridLine()
-                AxisValueLabel(anchor: .topLeading) {
-                    if let date = value.as(Date.self) { Text(date, format: Self.format.hour()) }
+                }
+                if let step = step(at: hovered, in: steps) {
+                    RuleMark(x: .value("日時", step)).foregroundStyle(.tertiary)
                 }
             }
-        case .week:
-            AxisMarks(values: .stride(by: .day)) { value in
-                AxisValueLabel(centered: true) {
-                    if let date = value.as(Date.self) { Text(date, format: Self.format.weekday(.abbreviated)) }
+            .chartXSelection(value: $hovered)
+            .chartLegend(.hidden)
+            .chartYAxis {
+                AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
+                    AxisGridLine()
+                    AxisValueLabel {
+                        if let amount = value.as(Double.self) {
+                            Text(verbatim: UsageText.axis(amount, metric: store.metric, currency: currency,
+                                                          rate: Money.currentRate()))
+                                .monospacedDigit()
+                        }
+                    }
                 }
             }
-        case .month:
-            AxisMarks(values: .stride(by: .day, count: 7)) { value in
-                AxisGridLine()
-                AxisValueLabel(anchor: .topLeading) {
-                    if let date = value.as(Date.self) { Text(date, format: Self.format.day()) }
+            .chartXAxis {
+                AxisMarks(values: .automatic(desiredCount: 5)) { value in
+                    AxisValueLabel {
+                        if let date = value.as(Date.self) { Text(verbatim: label(date, isShort: true)) }
+                    }
                 }
             }
-        case .year:
-            AxisMarks(values: .stride(by: .month)) { value in
-                AxisValueLabel(centered: true) {
-                    if let date = value.as(Date.self) { Text(date, format: Self.format.month(.abbreviated)) }
-                }
-            }
+            .frame(height: 110)
+            .accessibilityLabel("\(store.metric.label)の推移")
         }
     }
 
-    /// 表示通貨に直してから描くので、円でも 0 / 500 / 1000 のようなきりのよい目盛りになる。
-    @AxisContentBuilder
-    private var yAxis: some AxisContent {
-        AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
-            AxisGridLine()
-            AxisValueLabel {
-                if let amount = value.as(Double.self) {
-                    Text(verbatim: Self.axisLabel(amount, currency: currency, rate: Money.currentRate()))
+    /// 指した時点の値を、グラフの上の決まった行に出す。吹き出しは小さなグラフでは線を隠してしまう。
+    private func caption(steps: [Date], series: [UsageStore.Series]) -> some View {
+        let step = step(at: hovered, in: steps)
+        let index = step.flatMap(steps.firstIndex)
+        return HStack(spacing: 10) {
+            Text(step.map { label($0, isShort: false) } ?? (store.range == .today ? "1 時間ごと" : "1 日ごと"))
+                .foregroundStyle(.secondary)
+            Spacer()
+            ForEach(series.prefix(4)) { series in
+                HStack(spacing: 4) {
+                    Circle().fill(store.color(of: series.account)).frame(width: 7, height: 7)
+                    Text(index.map { value(series.values[$0]) } ?? store.settings.name(of: series.account))
                         .monospacedDigit()
+                        .lineLimit(1)
                 }
             }
         }
+        .font(.caption)
     }
 
-    private func pointerLayer(proxy: ChartProxy, bars: [UsageLedger.Bar]) -> some View {
-        GeometryReader { geometry in
-            Rectangle()
-                .fill(.clear)
-                .contentShape(Rectangle())
-                .onContinuousHover { phase in
-                    guard case let .active(location) = phase else { hovered = nil; return }
-                    hovered = bar(at: location, proxy: proxy, geometry: geometry, bars: bars)?.id
-                }
-                .onTapGesture { location in
-                    guard let bar = bar(at: location, proxy: proxy, geometry: geometry, bars: bars),
-                          bar.cost > 0 else { return }
-                    hovered = nil
-                    store.open(bar.interval)
-                }
-                .accessibilityHidden(true)
-        }
+    private func value(_ value: Double) -> String {
+        store.metric == .cost ? Money.format(value) : TokenUsage.format(Int(value))
     }
 
-    private func bar(at location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy,
-                     bars: [UsageLedger.Bar]) -> UsageLedger.Bar? {
-        guard let frame = proxy.plotFrame,
-              let date: Date = proxy.value(atX: location.x - geometry[frame].minX) else { return nil }
-        return bars.first { date >= $0.interval.start && date < $0.interval.end }
+    private func step(at date: Date?, in steps: [Date]) -> Date? {
+        guard let date else { return nil }
+        return steps.min { abs($0.timeIntervalSince(date)) < abs($1.timeIntervalSince(date)) }
     }
 
-    private func amount(_ usd: Double) -> Double {
-        Money.displayAmount(forUSD: usd, currency: currency, rate: Money.currentRate())
-    }
-
-    private static let format = Date.FormatStyle(locale: Locale(identifier: "ja_JP"))
-
-    nonisolated static func label(for interval: DateInterval, unit: UsagePeriod.Unit) -> String {
-        let format = Date.FormatStyle(locale: Locale(identifier: "ja_JP"))
-        switch unit {
-        case .day: return interval.start.formatted(format.hour())
-        case .week, .month: return interval.start.formatted(format.month().day().weekday())
-        case .year: return interval.start.formatted(format.year().month())
-        }
-    }
-
-    /// 1 ドル未満の目盛りを整数に丸めると「$0」が並ぶので、端数があるときだけ小数で出す。
-    nonisolated static func axisLabel(_ amount: Double, currency: DisplayCurrency, rate: Double) -> String {
-        let shown = rate > 0 ? currency : .usd
-        if shown != .jpy, amount != amount.rounded() { return shown.symbol + String(format: "%.2f", amount) }
-        return Money.formatAxis(amount, currency: currency, rate: rate)
+    private func label(_ date: Date, isShort: Bool) -> String {
+        let style = Date.FormatStyle(locale: Locale(identifier: "ja_JP"))
+        if store.range == .today { return "\(Calendar.current.component(.hour, from: date))時" }
+        return date.formatted(isShort ? style.month(.defaultDigits).day() : style.month().day().weekday())
     }
 }

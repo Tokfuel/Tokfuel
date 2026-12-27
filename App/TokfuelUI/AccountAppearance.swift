@@ -1,0 +1,61 @@
+import AppKit
+import SwiftUI
+import TokfuelCore
+import TokfuelStore
+
+extension UsageStore {
+    func color(of id: String) -> Color {
+        Color(nsColor: NSColor(hex: settings.accountColors[id] ?? defaultColor(of: id)) ?? .secondaryLabelColor)
+    }
+
+    func color(of account: UsageAccount) -> Color { color(of: account.id) }
+
+    private func defaultColor(of id: String) -> String {
+        guard let account = detectedAccounts.first(where: { $0.id == id }) else { return "#8A8F98" }
+        // 同じエージェントの 2 つ目以降まで同じ色にすると、グラフで個人用と会社用を見分けられない。
+        let siblings = detectedAccounts.filter { $0.agent == account.agent }.map(\.id).sorted()
+        let index = siblings.firstIndex(of: id) ?? 0
+        guard index > 0 else { return account.agent.colorHex }
+        let extras = ["#7A6FF0", "#2A9D8F", "#C65D9B"]
+        return extras[(index - 1) % extras.count]
+    }
+}
+
+private extension Agent {
+    var colorHex: String {
+        switch self {
+        case .claude: return "#D97757"
+        case .codex: return "#3B82C4"
+        case .cursor: return "#8A8F98"
+        case .opencode: return "#C9A227"
+        case .copilot: return "#BE62BB"
+        case .grok: return "#8C6A4F"
+        case .pi: return "#4D9F8A"
+        }
+    }
+}
+
+extension NSColor {
+    convenience init?(hex: String) {
+        guard hex.hasPrefix("#"), hex.count == 7, let value = Int(hex.dropFirst(), radix: 16) else { return nil }
+        self.init(srgbRed: CGFloat(value >> 16 & 0xFF) / 255, green: CGFloat(value >> 8 & 0xFF) / 255,
+                  blue: CGFloat(value & 0xFF) / 255, alpha: 1)
+    }
+
+    var hex: String? {
+        guard let color = usingColorSpace(.sRGB) else { return nil }
+        let parts = [color.redComponent, color.greenComponent, color.blueComponent]
+            .map { Int((min(max($0, 0), 1) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", parts[0], parts[1], parts[2])
+    }
+}
+
+extension BudgetLevel {
+    var color: Color? {
+        switch self {
+        case .ok: return nil
+        case .warning: return .orange
+        case .over: return .red
+        }
+    }
+}

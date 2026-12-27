@@ -101,6 +101,46 @@ public enum CursorDashboardService {
     }
 
 
+    private static let periodEndpoint =
+        URL(string: "https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage")!
+
+    /// 契約に含まれる利用枠。請求イベントと同じ相手・同じ認証で、送る中身は空。
+    public static func fetchLimits(dbPath: String, now: Date = Date(), accessToken: String? = nil,
+                                   session: HTTPPerformer? = nil) async -> LimitStatus? {
+        guard let token = accessToken ?? readAccessToken(dbPath: dbPath), !token.isEmpty else { return nil }
+        var request = URLRequest(url: periodEndpoint)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("1", forHTTPHeaderField: "connect-protocol-version")
+        request.setValue("Tokfuel", forHTTPHeaderField: "User-Agent")
+        request.httpBody = Data("{}".utf8)
+        guard let (data, response) = try? await (session ?? defaultPerformer)(request),
+              let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)
+        else { return nil }
+        return parseLimits(data, now: now)
+    }
+
+    static func parseLimits(_ data: Data, now: Date) -> LimitStatus? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let plan = root["planUsage"] as? [String: Any] else { return nil }
+        // 期間は文字列でも数値でも返ってくる。
+        func millis(_ key: String) -> Double? {
+            (root[key] as? String).flatMap(Double.init) ?? (root[key] as? NSNumber)?.doubleValue
+        }
+        let end = millis("billingCycleEnd").flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 / 1_000) : nil }
+        let start = millis("billingCycleStart").flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 / 1_000) : nil }
+        let duration = start.flatMap { start in end.map { $0.timeIntervalSince(start) } }
+        let windows = [("totalPercentUsed", "月"), ("autoPercentUsed", "月（Auto）"), ("apiPercentUsed", "月（API）")]
+            .compactMap { key, label in
+                (plan[key] as? NSNumber).map {
+                    LimitStatus.Window(id: key, label: label, usedPercent: $0.doubleValue,
+                                       resetsAt: end, duration: duration)
+                }
+            }
+        return windows.isEmpty ? nil : LimitStatus(windows: windows, checkedAt: now)
+    }
+
     public static func readAccessToken(dbPath: String) -> String? {
         guard let db = CursorSQLite.openReadOnly(path: dbPath) else { return nil }
         defer { sqlite3_close(db) }

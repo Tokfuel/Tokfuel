@@ -1,35 +1,43 @@
 import Foundation
 
-/// 100 万トークンあたりの米ドル。2026-12-27 に次の公式ページで確認した。
+/// 100 万トークンあたりの米ドル。
+public struct ModelRate: Sendable, Equatable {
+    public let input: Double
+    public let cacheRead: Double
+    public let cacheWrite: Double
+    public let longCacheWrite: Double
+    public let output: Double
+
+    public init(input: Double, cacheRead: Double, cacheWrite: Double, longCacheWrite: Double, output: Double) {
+        self.input = input
+        self.cacheRead = cacheRead
+        self.cacheWrite = cacheWrite
+        self.longCacheWrite = longCacheWrite
+        self.output = output
+    }
+
+    /// Anthropic の書き込みは 5 分が入力の 1.25 倍、1 時間が 2 倍。GPT-5.6 以降の 30 分 / 12 時間も同じ比率。
+    init(_ input: Double, _ output: Double, cached: Double, chargesWrites: Bool = true) {
+        self.init(input: input, cacheRead: cached, cacheWrite: chargesWrites ? input * 1.25 : input,
+                  longCacheWrite: chargesWrites ? input * 2 : input, output: output)
+    }
+}
+
+/// 2026-12-27 に次の公式ページで確認した。
 /// https://platform.claude.com/docs/en/about-claude/pricing
 /// https://developers.openai.com/api/docs/pricing
 public enum ModelPricing {
-    struct Rate {
-        let input: Double
-        let cacheRead: Double
-        let cacheWrite: Double
-        let longCacheWrite: Double
-        let output: Double
-
-        /// Anthropic の書き込みは 5 分が入力の 1.25 倍、1 時間が 2 倍。GPT-5.6 以降の 30 分 / 12 時間も同じ比率。
-        init(_ input: Double, _ output: Double, cached: Double, chargesWrites: Bool = true) {
-            self.input = input
-            self.output = output
-            cacheRead = cached
-            cacheWrite = chargesWrites ? input * 1.25 : input
-            longCacheWrite = chargesWrites ? input * 2 : input
-        }
-    }
-
     struct Price {
-        let standard: Rate
+        let standard: ModelRate
         /// プロンプトがしきい値を超えたリクエストは、全トークンがこちらの単価になる。
-        var long: (threshold: Int, rate: Rate)?
+        var long: (threshold: Int, rate: ModelRate)?
         var fastMultiplier: Double?
     }
 
-    public static func cost(model: String, tokens: TokenUsage, isFast: Bool = false) -> Double? {
-        guard let price = table[canonicalName(model)] else { return nil }
+    public static func cost(model: String, tokens: TokenUsage, isFast: Bool = false,
+                            extraRates: [String: ModelRate] = [:]) -> Double? {
+        let name = canonicalName(model)
+        guard let price = table[name] ?? extraRates[name].map({ Price(standard: $0) }) else { return nil }
         // 割増率が分からないまま標準単価で出すと、実際より安い金額を断言してしまう。
         guard let multiplier = isFast ? price.fastMultiplier : 1 else { return nil }
         var rate = price.standard
@@ -43,7 +51,7 @@ public enum ModelPricing {
     }
 
     /// 前方一致では探さない。未知の `gpt-5.7` を `gpt-5` の単価で計算するような、もっともらしい誤りを防ぐため。
-    static func canonicalName(_ model: String) -> String {
+    public static func canonicalName(_ model: String) -> String {
         var name = model.lowercased()
         if let slash = name.lastIndex(of: "/") { name = String(name[name.index(after: slash)...]) }
         if let range = name.range(of: "anthropic.") { name = String(name[range.upperBound...]) }
@@ -55,14 +63,14 @@ public enum ModelPricing {
 
     private static func claude(_ input: Double, _ output: Double, cached: Double = 0.1,
                                fast: Double? = nil) -> Price {
-        Price(standard: Rate(input, output, cached: input * cached), fastMultiplier: fast)
+        Price(standard: ModelRate(input, output, cached: input * cached), fastMultiplier: fast)
     }
 
     private static func gpt(_ input: Double, _ output: Double, cached: Double = 0.1,
                             hasLongRate: Bool = false, chargesWrites: Bool = false) -> Price {
-        let standard = Rate(input, output, cached: input * cached, chargesWrites: chargesWrites)
+        let standard = ModelRate(input, output, cached: input * cached, chargesWrites: chargesWrites)
         guard hasLongRate else { return Price(standard: standard) }
-        return Price(standard: standard, long: (272_000, Rate(
+        return Price(standard: standard, long: (272_000, ModelRate(
             input * 2, output * 1.5, cached: input * cached * 2, chargesWrites: chargesWrites)))
     }
 
@@ -89,8 +97,8 @@ public enum ModelPricing {
         "claude-sonnet-4-5": claude(3, 15),
         "claude-sonnet-4": claude(3, 15),
         "claude-haiku-5-5": Price(
-            standard: Rate(0.1, 0.5, cached: 0.01),
-            long: (100_000, Rate(0.5, 2.5, cached: 0.05))),
+            standard: ModelRate(0.1, 0.5, cached: 0.01),
+            long: (100_000, ModelRate(0.5, 2.5, cached: 0.05))),
         "claude-haiku-4-5": claude(1, 5),
 
         "gpt-6.3-astra": gpt(8, 40, cached: 0.05, hasLongRate: true, chargesWrites: true),

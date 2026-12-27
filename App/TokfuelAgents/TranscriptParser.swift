@@ -7,6 +7,13 @@ protocol TranscriptParser: Codable, Sendable {
     /// 会話本文の行まで JSON として解くと重いので、使う行だけを先に選り分ける目印。
     static var markers: [String] { get }
     mutating func entries(from line: [String: Any]) -> [UsageEntry]
+    var limits: LimitStatus? { get }
+    var plan: String? { get }
+}
+
+extension TranscriptParser {
+    var limits: LimitStatus? { nil }
+    var plan: String? { nil }
 }
 
 /// input にキャッシュぶんが含まれる形式を、重ならない区分へ直す。
@@ -52,6 +59,8 @@ struct CodexParser: TranscriptParser {
     private var session: String?
     private var project: String?
     private var model: String?
+    private(set) var limits: LimitStatus?
+    private(set) var plan: String?
 
     mutating func entries(from line: [String: Any]) -> [UsageEntry] {
         guard let payload = line["payload"] as? [String: Any] else { return [] }
@@ -64,6 +73,7 @@ struct CodexParser: TranscriptParser {
             model = JSONValue.text(payload["model"]) ?? model
             return []
         case "event_msg" where payload["type"] as? String == "token_count":
+            readLimits(payload["rate_limits"], at: JSONValue.timestamp(line["timestamp"]))
             guard let info = payload["info"] as? [String: Any],
                   let last = info["last_token_usage"] as? [String: Any],
                   let rawTimestamp = JSONValue.text(line["timestamp"]),
@@ -79,6 +89,33 @@ struct CodexParser: TranscriptParser {
                                key: "\(session ?? "")|\(rawTimestamp)|\(total)")]
         default:
             return []
+        }
+    }
+
+    private mutating func readLimits(_ value: Any?, at date: Date?) {
+        // 特定のモデルだけの枠も同じ場所に書かれるので、契約全体の枠だけを採る。
+        guard let raw = value as? [String: Any], let date,
+              ["codex", nil].contains(JSONValue.text(raw["limit_id"])) else { return }
+        plan = JSONValue.text(raw["plan_type"]).map(PlanName.display) ?? plan
+        let windows = ["primary", "secondary"].compactMap { key -> LimitStatus.Window? in
+            guard let window = raw[key] as? [String: Any],
+                  let percent = JSONValue.amount(window["used_percent"]) else { return nil }
+            let minutes = JSONValue.count(window["window_minutes"])
+            return LimitStatus.Window(
+                id: key, label: Self.label(minutes: minutes), usedPercent: percent,
+                resetsAt: JSONValue.amount(window["resets_at"]).map { Date(timeIntervalSince1970: $0) },
+                duration: minutes > 0 ? Double(minutes) * 60 : nil)
+        }
+        if !windows.isEmpty { limits = LimitStatus(windows: windows, checkedAt: date) }
+    }
+
+    private static func label(minutes: Int) -> String {
+        switch minutes {
+        case 0: return "上限"
+        case 10_080: return "週"
+        case 1_440...: return "\(minutes / 1_440)日"
+        case 60...: return "\(minutes / 60)時間"
+        default: return "\(minutes)分"
         }
     }
 }

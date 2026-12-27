@@ -34,7 +34,7 @@ struct ArchitectureJA: StaticPage {
                 ListItem {
                     Text {
                         Code("TokfuelUI")
-                        " — メニュー、使用状況のウインドウ、設定"
+                        " — メニューバーの表示、使用状況の画面、設定"
                     }
                 }
                 ListItem {
@@ -62,7 +62,7 @@ struct ArchitectureJA: StaticPage {
                         Code("TokfuelAnalytics")
                         " / "
                         Code("TokfuelCore")
-                        " — 設定、任意の Analytics、横断型"
+                        " — 設定、匿名の Analytics、横断型"
                     }
                 }
             }
@@ -104,8 +104,8 @@ struct ArchitectureJA: StaticPage {
             Text("BudgetMonitor").docsSubheading()
 
             Text("""
-            BudgetMonitor（TokfuelBudget）は UsageStore の合計値を AppSettings の月次・日次の \
-            上限と突き合わせ、しきい値を超えるたびに一度だけ知らせる。アラートウィンドウの \
+            BudgetMonitor（TokfuelBudget）は UsageStore が求めたキャップごとの状態を見て、目安と \
+            上限を超えるたびに一度だけ知らせる。アラートウィンドウの \
             表示は App / UI 側が組み立てる。
             """)
             .foregroundStyle(.secondary)
@@ -154,7 +154,7 @@ struct ArchitectureJA: StaticPage {
                 ListItem {
                     Text {
                         Code("AnalyticsService")
-                        " — オプトイン・配布ビルド限定の Firebase Analytics イベント"
+                        " — 配布ビルド限定で、設定でオフにできる Firebase Analytics イベント"
                         "送信を一元化する窓口。それ以外のビルドでは何もしない。"
                     }
                 }

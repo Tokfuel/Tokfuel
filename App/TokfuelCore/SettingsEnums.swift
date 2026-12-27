@@ -1,15 +1,33 @@
 import Foundation
 
+/// メニューバーに、アカウントごとに 1 つずつ出す値。
 public enum MenuBarValue: String, CaseIterable, Identifiable, Sendable {
-    case none, today, month
+    case limit, cost, tokens, none
 
     public var id: String { rawValue }
 
     public var label: String {
         switch self {
-        case .none: return "なし"
-        case .today: return "今日のコスト"
-        case .month: return "今月のコスト"
+        case .limit: return "上限の残り"
+        case .cost: return "今日のコスト"
+        case .tokens: return "今日のトークン"
+        case .none: return "アイコンだけ"
+        }
+    }
+}
+
+/// 開いた画面に出す部分。使わないものは外せる。
+public enum PanelSection: String, CaseIterable, Identifiable, Sendable {
+    case chart, models, projects, caps
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .chart: return "推移のグラフ"
+        case .models: return "モデル別"
+        case .projects: return "プロジェクト別"
+        case .caps: return "キャップ"
         }
     }
 }
