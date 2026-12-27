@@ -114,6 +114,8 @@ UI は標準の部品を優先し、迷ったら [HIG](https://developer.apple.c
 - **`ideation`**：アイデアを GitHub Issue に仕立てる（起案のみ）。
 - **`implementation`**：Issue 番号を起点に実装して出荷する（Issue 本文が仕様）。
 - **`task-select`**：オープンな Issue を見渡し、次に実装する項目を選ぶ。
+- **`feedback`**：利用者から届いた Issue を精査し、オーナーが認めたものを実装してマージする
+  （[feedback.md](Docs/handbook/feedback.md)）。
 - **`write-adr`**：技術的意思決定を [`Docs/adr/`](Docs/adr/) に起草する（1 決定 = 1 ディレクトリ、
   本文は `NNNN-slug(.ja).md`。型は [`Docs/adr/TEMPLATE/`](Docs/adr/TEMPLATE/)、一覧は
   [`Docs/adr/README.ja.md`](Docs/adr/README.ja.md)）。

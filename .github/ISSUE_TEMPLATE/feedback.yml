@@ -1,0 +1,36 @@
+name: "フィードバック（Feedback）"
+description: "困ったこと、分かりにくいこと、欲しいもの。一言でも歓迎です / Problems, confusion, or wishes. One line is fine"
+labels: ["feedback 💬"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        この投稿は公開されます。金額、プロジェクト名、会社名など、見せたくないものが写った画像は貼らないでください。
+        This post is public. Please leave out amounts, project names, and anything else you don't want to share.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: "種類 / Type"
+      options:
+        - "うまく動かない / Something is broken"
+        - "分かりにくい、使いにくい / Confusing or hard to use"
+        - "欲しいものがある / I wish it did something"
+        - "その他 / Other"
+    validations:
+      required: true
+  - type: textarea
+    id: story
+    attributes:
+      label: "何をしようとして、どうなりましたか / What were you trying to do, and what happened?"
+      placeholder: "例: Codex の残りを見ようとしたが、昨日の値のまま変わらなかった"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "どうなっていると嬉しいですか / What would you have liked instead? (任意 / optional)"
+  - type: input
+    id: environment
+    attributes:
+      label: "Tokfuel と macOS のバージョン / Versions"
+      description: "アプリから開くと自動で入ります / Filled in when opened from the app"

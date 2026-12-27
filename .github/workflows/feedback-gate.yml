@@ -1,0 +1,17 @@
+name: Feedback gate
+
+# フィードバック対応の PR を自動でマージしてよいかを決めるスクリプトのテスト。
+on:
+  pull_request:
+    paths: ["Scripts/feedback.sh", "Scripts/test-feedback.sh", ".github/workflows/feedback-gate.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Gate rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash Scripts/test-feedback.sh

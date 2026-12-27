@@ -179,6 +179,7 @@ flowchart TB
 
 PR 歓迎です — [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。
 
+- 困ったことや欲しいもの: [フィードバックを送る](https://github.com/Tokfuel/Tokfuel/issues/new?template=feedback.yml)。一言でも歓迎です。
 - テスト: `swift test`
 - ロードマップ: [GitHub Issues](https://github.com/Tokfuel/Tokfuel/issues)
 - アーキテクチャ決定: [Docs/adr/README.ja.md](Docs/adr/README.ja.md)（[English](Docs/adr/README.md)）

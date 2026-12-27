@@ -188,6 +188,7 @@ Data flows **fetch (sources) → shape / aggregate (Store) → present (UI)**. V
 
 PRs welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+- Problems, confusion, or wishes: [send feedback](https://github.com/Tokfuel/Tokfuel/issues/new?template=feedback.yml). One line is fine.
 - Tests: `swift test`
 - Roadmap: [GitHub Issues](https://github.com/Tokfuel/Tokfuel/issues)
 - Architecture decisions: [Docs/adr/README.md](Docs/adr/README.md) ([日本語](Docs/adr/README.ja.md))
