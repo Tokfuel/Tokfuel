@@ -11,7 +11,9 @@ package_tokfuel_app() {
   mkdir -p "$app_dir/Contents/MacOS" "$app_dir/Contents/Resources"
   cp "$build_dir/$app_name" "$app_dir/Contents/MacOS/$app_name"
   cp "$project_dir/Info.plist" "$app_dir/Contents/Info.plist"
-  cp -R "$build_dir/${app_name}_${app_name}.bundle" "$app_dir/Contents/Resources/"
+  # リソースは target ごとのバンドル（Tokfuel_TokfuelClaude など）に分かれる。
+  # 名前を列挙すると target を増やしたときに漏れ、起動後に Bundle.module で落ちる。
+  cp -R "$build_dir/${app_name}"_*.bundle "$app_dir/Contents/Resources/"
   cp "$project_dir/Assets/AppIcon.icns" "$app_dir/Contents/Resources/AppIcon.icns"
   # Firebase は Bundle.main（Contents/Resources）から GoogleService-Info.plist を探す。
   # SPM のリソースバンドル内だけでは見つからないため、アプリバンドル直下にも置く。
