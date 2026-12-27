@@ -1,6 +1,6 @@
 name: Release
 
-# 手動起動はしない（bump は bump-version.yml）。起動は次の 2 通り:
+# 手動起動はしない（bump は bump-version.yml が PR にする）。起動は次の 2 通り:
 # - main への push で Info.plist が変わったとき（bump PR のマージ。推奨フロー）
 # - v* タグを手で push したとき（従来互換・macOS）
 # Info.plist 起点で、すでに同名タグがある場合は二重リリースせず成功終了する。
@@ -76,16 +76,6 @@ jobs:
             echo "- Skip: \`${SKIP}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # Info.plist 起点のときだけ、いまの main 先頭にタグを打つ。
-      # （GITHUB_TOKEN によるタグ push は他のワークフローを起動しないので二重実行にならない）
-      - name: Tag main
-        if: steps.version.outputs.skip != 'true' && github.ref == 'refs/heads/main'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag "${{ steps.version.outputs.version }}"
-          git push origin "${{ steps.version.outputs.version }}"
-
       - name: Show toolchain
         if: steps.version.outputs.skip != 'true'
         run: |
@@ -127,6 +117,10 @@ jobs:
         if: steps.version.outputs.skip != 'true'
         run: bash Scripts/release.sh "${{ steps.version.outputs.version }}"
 
+      - name: Smoke test the packaged app
+        if: steps.version.outputs.skip != 'true'
+        run: bash Scripts/smoke-test.sh dist/Tokfuel.app "$RUNNER_TEMP/smoke"
+
       # 公証は Developer ID 署名済みのときのみ行う（ad-hoc 署名は notarytool が reject する）。
       - name: Notarize & staple
         if: ${{ steps.version.outputs.skip != 'true' && env.HAS_DEVELOPER_ID_CERT == 'true' }}
@@ -152,7 +146,10 @@ jobs:
           # releases/latest/download/Tokfuel-latest.dmg を直リンクできる。
           cp "$VERSIONED_DMG" dist/Tokfuel-latest.dmg
 
+          # タグはここで初めて打つ。先に打つと、ビルドに失敗した版が「出荷済み」と見なされて
+          # やり直せなくなる。
           gh release create "${{ steps.version.outputs.version }}" \
+            --target "$GITHUB_SHA" \
             --title "Tokfuel ${{ steps.version.outputs.version }}" \
             --generate-notes \
             "$VERSIONED_DMG" dist/Tokfuel-latest.dmg

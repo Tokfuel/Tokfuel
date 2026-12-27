@@ -25,11 +25,11 @@ echo "Building $APP_NAME $VERSION (universal, TOKFUEL_DISTRIBUTION)..."
 cd "$PROJECT_DIR"
 # -DTOKFUEL_DISTRIBUTION が付いたビルドだけ Crashlytics / Analytics を有効化する（#22）。
 # 手元の swift build / Scripts/build.sh には付けない。
-swift build -c release --arch arm64 --arch x86_64 \
-  -Xswiftc -DTOKFUEL_DISTRIBUTION
+BUILD_FLAGS=(-c release --arch arm64 --arch x86_64 -Xswiftc -DTOKFUEL_DISTRIBUTION)
+swift build "${BUILD_FLAGS[@]}"
 
-# ユニバーサルビルドの成果物は .build/apple/Products/Release に置かれる
-BUILD_DIR="$PROJECT_DIR/.build/apple/Products/Release"
+# 成果物の場所は Xcode のバージョンで変わるので、決め打ちせず SwiftPM に聞く。
+BUILD_DIR="$(swift build "${BUILD_FLAGS[@]}" --show-bin-path)"
 
 echo "Packaging .app bundle..."
 rm -rf "$DIST_DIR"
@@ -48,8 +48,11 @@ fi
 codesign "${SIGN_FLAGS[@]}" "$APP_DIR"
 
 # Crashlytics 用 dSYM を生成してアップロード（失敗しても配布物自体は残す）。
-upload_crashlytics_dsym "$APP_DIR" "$PROJECT_DIR" || \
-  echo "warning: Crashlytics dSYM upload skipped or failed" >&2
+# PR の検証では配布しないので、送らない（TOKFUEL_DRY_RUN=1）。
+if [ -z "${TOKFUEL_DRY_RUN:-}" ]; then
+  upload_crashlytics_dsym "$APP_DIR" "$PROJECT_DIR" || \
+    echo "warning: Crashlytics dSYM upload skipped or failed" >&2
+fi
 
 echo "Building DMG..."
 DMG_PATH="$DIST_DIR/${APP_NAME}-${VERSION}.dmg"
