@@ -37,7 +37,7 @@ struct AccountSettings: View {
             }
             SettingsNote("名前は書き換えられ、ドラッグやコンテキストメニューで並べ替えられます。定額のアカウントはコストに含めません。チェックを外したアカウントは読み込みません。30日以上使っていないものは、また使うまでメニューバーに出しません。~/.claude-work や ~/.codex-work のように分けたフォルダは、自動で別のアカウントになります。")
             ForEach(settings.extraFolders.keys.sorted(), id: \.self) { path in
-                let displayPath = (path as NSString).abbreviatingWithTildeInPath
+                let displayPath = UserHome.abbreviate(path)
                 HStack {
                     Image(systemName: "folder")
                         .foregroundStyle(.secondary)
@@ -70,7 +70,7 @@ struct AccountSettings: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.showsHiddenFiles = true
-        panel.directoryURL = FileManager.default.homeDirectoryForCurrentUser
+        panel.directoryURL = UserHome.url
         panel.message = agent == .claude
             ? "CLAUDE_CONFIG_DIR に指定しているフォルダを選んでください。"
             : "CODEX_HOME に指定しているフォルダを選んでください。"

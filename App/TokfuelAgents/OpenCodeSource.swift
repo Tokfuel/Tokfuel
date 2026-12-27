@@ -18,7 +18,7 @@ public struct OpenCodeSource: UsageSource {
     }
 
     public var isAvailable: Bool { !databases.isEmpty }
-    public var location: String? { (root.path as NSString).abbreviatingWithTildeInPath }
+    public var location: String? { UserHome.abbreviate(root.path) }
     public var watchedPaths: [String] { [root.path] }
 
     public func load(isUserInitiated: Bool) async -> SourceReading {
@@ -52,9 +52,17 @@ private actor OpenCodeCache {
 enum OpenCodeDatabase {
     /// nil は読み取り失敗。使用中の DB がロックされているときなど、「使っていない」と区別する必要がある。
     static func entries(in database: URL) -> [UsageEntry]? {
+        // OpenCode を閉じると WAL の補助ファイルも消える。sandbox の中ではそれを作り直せず普通には開けないが、
+        // 誰も書いていないので、変わらないファイルとして開いてよい。
+        if let entries = entries(dsn: database.path) { return entries }
+        guard !FileManager.default.fileExists(atPath: database.path + "-wal") else { return nil }
+        return entries(dsn: database.absoluteString + "?immutable=1")
+    }
+
+    private static func entries(dsn: String) -> [UsageEntry]? {
         var db: OpaquePointer?
         defer { sqlite3_close(db) }
-        guard sqlite3_open_v2(database.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let db
+        guard sqlite3_open_v2(dsn, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK, let db
         else { return nil }
         sqlite3_busy_timeout(db, 100)
         // OpenCode 1 は message、2 は session_message に書く。片方しか無いのが普通。

@@ -1,0 +1,55 @@
+name: TestFlight
+
+# アプリが変わる変更が main に入るたび、sandbox 版を TestFlight の社内テスターへ配る。
+# GitHub Release（DMG）は release.yml が別に出す。版は上げず、ビルド番号だけを毎回増やす。
+on:
+  push:
+    branches: [main, claude/testflight]
+    paths:
+      - "App/**"
+      - "!App/Tests/**"
+      - "Package.swift"
+      - "Package.resolved"
+      - "Info.plist"
+      - "Tokfuel.entitlements"
+      - "Assets/AppIcon.icns"
+      - "Scripts/testflight.sh"
+      - "Scripts/package-app.sh"
+      - ".github/workflows/testflight.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 続けてマージしたら、古いほうは待たせず最新だけを配る。送っている途中のものは止めない。
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    name: Build & upload
+    # App Store Connect は macOS 26 SDK 以降で作ったものしか受け付けない。
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Show toolchain
+        run: |
+          swift --version
+          xcodebuild -version
+
+      - name: Build, sign & upload
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+        run: |
+          APP_STORE_CONNECT_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$APP_STORE_CONNECT_KEY_PATH"' EXIT
+          echo "$APP_STORE_CONNECT_KEY" | base64 --decode > "$APP_STORE_CONNECT_KEY_PATH"
+          export APP_STORE_CONNECT_KEY_PATH
+          bash Scripts/testflight.sh ${{ github.ref == 'refs/heads/main' && 'upload' || 'export' }}
