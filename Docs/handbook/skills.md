@@ -18,6 +18,7 @@
 |---|---|
 | `ideation` | GitHub Issue 起票 |
 | `implementation` | Issue 実装から出荷まで |
+| `feedback` | 届いたフィードバックの精査から出荷まで |
 | `task-select` | 次タスクの選定（読み取り専用） |
 | `write-adr` | ADR 起草 |
 | `japanese-tech-writing` | 日本語技術文書の規範 |
