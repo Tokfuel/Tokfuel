@@ -26,7 +26,12 @@ public final class UsageStore: ObservableObject {
     public let settings: AppSettings
     private let defaults: UserDefaults
     private var sources: [any UsageSource]
-    private var generation = 0
+    /// 画面を 1 回描く間に何十回も聞かれるので、更新のたびに 1 回だけ調べて覚える。
+    private var availableIDs: Set<String>
+    private var sourceGeneration = 0
+    private var currentRefresh: Task<Void, Never>?
+    private var isRefreshQueued = false
+    private var isUserWaiting = false
     public let now: () -> Date
 
     private static let rangeKey = "usageRange"
@@ -40,6 +45,7 @@ public final class UsageStore: ObservableObject {
         self.settings = settings
         self.defaults = defaults
         self.sources = sources
+        availableIDs = Self.available(sources)
         self.now = now
         range = UsageRange(rawValue: defaults.string(forKey: Self.rangeKey) ?? "") ?? .week
         // メニューバーの既定が「上限の残り」なので、開いた直後も同じ切り口から見せる。
@@ -51,14 +57,20 @@ public final class UsageStore: ObservableObject {
 
     public func replaceSources(_ sources: [any UsageSource]) {
         self.sources = sources
+        sourceGeneration += 1
+        availableIDs = Self.available(sources)
         refresh()
+    }
+
+    private static func available(_ sources: [any UsageSource]) -> Set<String> {
+        Set(sources.filter(\.isAvailable).map(\.account.id))
     }
 
     /// 一度も読み終えていない間だけ「読み込み中」を出し、以後の更新は静かに差し替える。
     public var hasLoaded: Bool { lastRefresh != nil }
 
     private var includedSources: [any UsageSource] {
-        sources.filter { settings.isIncluded($0.account) && $0.isAvailable }
+        sources.filter { settings.isIncluded($0.account) && availableIDs.contains($0.account.id) }
     }
 
     /// まだ入っていないエージェントの場所も見張り、入れた直後の利用から数える。
@@ -67,7 +79,7 @@ public final class UsageStore: ObservableObject {
     }
 
     /// この Mac で見つかったもの。数から外したものも、設定で戻せるように含める。
-    public var detectedAccounts: [UsageAccount] { ordered(sources.filter(\.isAvailable).map(\.account)) }
+    public var detectedAccounts: [UsageAccount] { ordered(sources.map(\.account).filter { availableIDs.contains($0.id) }) }
     public var accounts: [UsageAccount] { ordered(includedSources.map(\.account)) }
 
     private func ordered(_ accounts: [UsageAccount]) -> [UsageAccount] {
@@ -111,45 +123,66 @@ public final class UsageStore: ObservableObject {
         sources.first { $0.account.id == account.id }?.location
     }
 
+    /// 読み込み中に重ねて頼まれたら、終わってからもう 1 回だけ読む。同時に走らせると、履歴が多いほど
+    /// 前の分が終わらないうちに次が積み重なり、CPU を使い切る。返す Task は、頼んだ分が反映されると終わる。
     @discardableResult
     public func refresh(isUserInitiated: Bool = false) -> Task<Void, Never> {
-        generation += 1
-        let generation = generation
-        let sources = includedSources
-        if isUserInitiated { isRefreshing = true }
-        // 前回の読み込みは止めない。読み取った続きの位置は次に引き継がれるので、捨てると二度手間になる。
-        return Task {
-            let readings = await withTaskGroup(of: (String, SourceReading).self) { group in
-                for source in sources {
-                    group.addTask { (source.account.id, await source.load(isUserInitiated: isUserInitiated)) }
-                }
-                var byAccount: [String: SourceReading] = [:]
-                for await (id, reading) in group { byAccount[id] = reading }
-                return byAccount
-            }
-            let order = sources.map(\.account.id)
-            let ledger = await Task.detached(priority: .userInitiated) {
-                // 同じ記録が 2 つのフォルダにあるとき、どちらの分にするかが更新のたびに変わらないよう順を守る。
-                let entries = order.flatMap { id in
-                    (readings[id]?.entries ?? []).map { entry in
-                        var entry = entry
-                        entry.account = id
-                        return entry
-                    }
-                }
-                let rates = readings.values.reduce(into: [:]) { $0.merge($1.rates) { first, _ in first } }
-                return UsageLedger(entries: entries, extraRates: rates)
-            }.value
-            guard generation == self.generation else { return }
-            self.ledger = ledger
-            self.readings = readings.mapValues { reading in
-                var reading = reading
-                reading.entries = []
-                return reading
-            }
-            self.lastRefresh = self.now()
-            self.isRefreshing = false
+        if isUserInitiated {
+            isRefreshing = true
+            isUserWaiting = true
         }
+        if let currentRefresh {
+            isRefreshQueued = true
+            return currentRefresh
+        }
+        // 急がない更新は、電力の少ないコアに任せる。
+        let task = Task(priority: isUserInitiated ? .userInitiated : .utility) {
+            repeat {
+                isRefreshQueued = false
+                let isUserInitiated = isUserWaiting
+                isUserWaiting = false
+                await load(isUserInitiated: isUserInitiated)
+            } while isRefreshQueued
+            currentRefresh = nil
+            isRefreshing = false
+        }
+        currentRefresh = task
+        return task
+    }
+
+    private func load(isUserInitiated: Bool) async {
+        let generation = sourceGeneration
+        availableIDs = Self.available(sources)
+        let sources = includedSources
+        let readings = await withTaskGroup(of: (String, SourceReading).self) { group in
+            for source in sources {
+                group.addTask { (source.account.id, await source.load(isUserInitiated: isUserInitiated)) }
+            }
+            var byAccount: [String: SourceReading] = [:]
+            for await (id, reading) in group { byAccount[id] = reading }
+            return byAccount
+        }
+        let order = sources.map(\.account.id)
+        let ledger = await Task.detached(priority: isUserInitiated ? .userInitiated : .utility) {
+            // 同じ記録が 2 つのフォルダにあるとき、どちらの分にするかが更新のたびに変わらないよう順を守る。
+            let entries = order.flatMap { id in
+                (readings[id]?.entries ?? []).map { entry in
+                    var entry = entry
+                    entry.account = id
+                    return entry
+                }
+            }
+            let rates = readings.values.reduce(into: [:]) { $0.merge($1.rates) { first, _ in first } }
+            return UsageLedger(entries: entries, extraRates: rates)
+        }.value
+        guard generation == sourceGeneration else { return }
+        self.ledger = ledger
+        self.readings = readings.mapValues { reading in
+            var reading = reading
+            reading.entries = []
+            return reading
+        }
+        lastRefresh = now()
     }
 
     public func limits(of account: UsageAccount) -> LimitStatus? { readings[account.id]?.limits }

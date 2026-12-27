@@ -137,6 +137,30 @@ struct UsageStoreTests {
         #expect(!store.isFiltered)
     }
 
+    @Test func 読み込み中に何度頼まれても重ねて走らせない() async {
+        let loads = Counter()
+        let store = UsageStore(settings: makeSettings(), defaults: scratchDefaults(), sources: [
+            StubSource(.claude, reading: SourceReading(entries: [entry(.claude, 2)]), onLoad: { loads.increment() })
+        ], now: { now })
+        let tasks = (0..<5).map { _ in store.refresh() }
+        for task in tasks { await task.value }
+        #expect(loads.value == 1)
+        #expect(store.hasLoaded)
+    }
+
+    @Test func 読み込み中に届いた変更は終わってから読み直す() async {
+        let loads = Counter()
+        let store = UsageStore(settings: makeSettings(), defaults: scratchDefaults(), sources: [
+            StubSource(.claude, onLoad: { loads.increment(); Thread.sleep(forTimeInterval: 0.05) })
+        ], now: { now })
+        let first = store.refresh()
+        while loads.value == 0 { await Task.yield() }
+        store.refresh()
+        store.refresh()
+        await first.value
+        #expect(loads.value == 2)
+    }
+
     @Test func 二つのフォルダに写った同じ記録は先のアカウントだけに数える() async {
         let copied = SourceReading(entries: [entry(.claude, 5, key: "x")])
         let store = await loadedStore([StubSource(.claude, reading: copied),
@@ -332,6 +356,13 @@ struct UsageCapTests {
                                       settings: settings)
         #expect(store.capStatuses.map(\.hasUnpriced) == [true, false])
     }
+}
+
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored = 0
+    var value: Int { lock.withLock { stored } }
+    func increment() { lock.withLock { stored += 1 } }
 }
 
 private final class Flag: @unchecked Sendable {

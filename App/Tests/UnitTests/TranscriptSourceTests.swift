@@ -67,6 +67,19 @@ struct ClaudeSourceTests {
         #expect(await load(source).map(\.key) == ["a", "b"])
     }
 
+    /// 大きなファイルは分けて読むので、行が読み取りの切れ目をまたいでも落とさない。
+    @Test func 分けて読んでも行を落とさない() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let filler = #"{"type":"user","message":{"content":""# + String(repeating: "x", count: 3 << 20) + #""}}"#
+        let long = #"{"type":"user","message":{"content":""# + String(repeating: "y", count: 9 << 20) + #""}}"#
+        try write([line(id: "a"), filler, line(id: "b"), filler, line(id: "c"), long, line(id: "d")],
+                  to: root.appendingPathComponent("projects/p/s.jsonl"))
+        let source = TranscriptSource.claude(directory: root, storage: nil)
+        #expect(await load(source).map(\.key) == ["a", "b", "c", "d"])
+        #expect(await load(source).map(\.key) == ["a", "b", "c", "d"])
+    }
+
     @Test func 縮んだファイルは最初から読み直す() async throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }

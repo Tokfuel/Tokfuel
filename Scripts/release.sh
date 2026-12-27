@@ -97,7 +97,13 @@ end tell
 EOF
 
 sync
-hdiutil detach "$MOUNT_DIR"
+# Finder や Spotlight がまだ volume を掴んでいると "Resource busy" で失敗し、ここまでの
+# ビルドが無駄になる。離すのを待って試し直し、それでもだめなら強制的に外す（書き込みは sync 済み）。
+for attempt in 1 2 3 4 5; do
+  if hdiutil detach "$MOUNT_DIR"; then break; fi
+  if [ "$attempt" -eq 5 ]; then hdiutil detach "$MOUNT_DIR" -force; break; fi
+  sleep 5
+done
 
 hdiutil convert "$TMP_DMG" -format UDZO -o "$DMG_PATH"
 rm -f "$TMP_DMG"
