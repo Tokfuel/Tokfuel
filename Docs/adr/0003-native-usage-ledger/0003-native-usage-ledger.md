@@ -22,8 +22,8 @@ issue: "#5"
 | Question | Where to look |
 |---|---|
 | How much can I still use? | The menu bar (what's left per account) |
-| When does it reset, and what have I spent? | The account cards in the popover |
-| When, and on what? | The chart and breakdowns below them |
+| When does it reset? | Limits in the popover |
+| How much, when, and on what? | Cost and Tokens in the popover |
 | Am I about to pass a limit I set? | Caps and notifications |
 
 - The ledger's unit is one hour × account × project × model. Changing the period or grouping does not re-read history
@@ -31,6 +31,7 @@ issue: "#5"
 - Parsed records stay in `~/Library/Application Support/Tokfuel/history/` for up to two years. Conversation content is never stored
 - An account is a config folder (`CLAUDE_CONFIG_DIR` or `CODEX_HOME`). `~/.claude-*` and `~/.codex-*` folders that hold history are found automatically
 - Remaining limits come only from what each agent received itself: `.claude.json` for Claude, `rate_limits` in the history for Codex, and the usage API for Cursor
+- The screen can be narrowed to chosen accounts. The choice is remembered, and Settings decides separately what the menu bar shows
 - A cap can target chosen accounts and models. A model family, such as every Opus, can be a target
 - Detected agents are counted without any setup and can be excluded in Settings. Excluded agents are not read
 - FSEvents reports history changes. A 10-minute refresh remains for Cursor, which is fetched over the network, and for limits, which change with time
@@ -95,7 +96,7 @@ A first-run screen that asked people to pick agents was also prototyped and drop
 | Option | Assessment | Verdict |
 |--------|------------|---------|
 | Calculation 2: native ledger | Removes the dependency and protects past totals | **Adopted** |
-| Interface 3: popover | One click shows limits, cost, and tokens | **Adopted** |
+| Interface 3: popover | One click opens it; switch between limits, cost, and tokens | **Adopted** |
 
 ## Consequences
 

@@ -3,120 +3,83 @@ import SwiftUI
 import TokfuelCore
 import TokfuelStore
 
+/// 期間の両端だけを書いた棒グラフ。1 本ずつの日時と値は、指したときに上の行へ出す。
 struct UsageChart: View {
     @ObservedObject var store: UsageStore
-    @State private var hovered: Date?
+    @Binding var hovered: Int?
 
-    private struct Point: Identifiable {
+    private struct Bar: Identifiable {
         let id: String
         let account: String
-        let date: Date
-        let value: Double
+        let index: Int
+        let from: Double
+        let to: Double
     }
 
-    private var currency: DisplayCurrency { Money.currentCurrency() }
-
-    private func shown(_ value: Double) -> Double {
-        store.metric == .cost
-            ? Money.displayAmount(forUSD: value, currency: currency, rate: Money.currentRate()) : value
+    private var bars: [Bar] {
+        var tops = Array(repeating: 0.0, count: store.steps.count)
+        return store.series.flatMap { series in
+            series.values.indices.compactMap { index in
+                let value = series.values[index]
+                guard value > 0 else { return nil }
+                defer { tops[index] += value }
+                return Bar(id: "\(series.id)|\(index)", account: series.id, index: index,
+                           from: tops[index], to: tops[index] + value)
+            }
+        }
     }
 
     var body: some View {
         let steps = store.steps
-        let series = store.series
-        let points = series.flatMap { series in
-            zip(steps, series.values).map { date, value in
-                Point(id: "\(series.id)|\(date.timeIntervalSince1970)", account: series.id,
-                      date: date, value: shown(value))
-            }
-        }
-        VStack(alignment: .leading, spacing: 6) {
-            caption(steps: steps, series: series)
+        VStack(spacing: 4) {
             Chart {
-                ForEach(points) { point in
-                    let color = store.color(of: point.account)
-                    AreaMark(x: .value("日時", point.date), y: .value("利用", point.value),
-                             series: .value("アカウント", point.account), stacking: .unstacked)
-                        .foregroundStyle(color.opacity(0.14))
-                        .interpolationMethod(.monotone)
-                    LineMark(x: .value("日時", point.date), y: .value("利用", point.value),
-                             series: .value("アカウント", point.account))
-                        .foregroundStyle(color)
-                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
-                        .interpolationMethod(.monotone)
-                    if steps.count == 1 {
-                        PointMark(x: .value("日時", point.date), y: .value("利用", point.value))
-                            .foregroundStyle(color)
-                    }
-                }
-                if let step = step(at: hovered, in: steps) {
-                    RuleMark(x: .value("日時", step)).foregroundStyle(.tertiary)
+                ForEach(bars) { bar in
+                    // 棒の幅を間隔に合わせて変えたいので、BarMark ではなく四角形で積む。
+                    RectangleMark(
+                        xStart: .value("日時", Double(bar.index) - 0.36), xEnd: .value("日時", Double(bar.index) + 0.36),
+                        yStart: .value("利用", bar.from), yEnd: .value("利用", bar.to))
+                        .foregroundStyle(store.color(of: bar.account))
+                        .opacity(hovered == nil || hovered == bar.index ? 1 : 0.4)
+                        .cornerRadius(steps.count > 40 ? 1 : 2)
                 }
             }
-            .chartXSelection(value: $hovered)
+            .chartXScale(domain: -0.5...(Double(steps.count) - 0.5))
+            .chartXAxis(.hidden)
+            .chartYAxis(.hidden)
             .chartLegend(.hidden)
-            .chartYAxis {
-                AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
-                    AxisGridLine()
-                    AxisValueLabel {
-                        if let amount = value.as(Double.self) {
-                            Text(verbatim: UsageText.axis(amount, metric: store.metric, currency: currency,
-                                                          rate: Money.currentRate()))
-                                .monospacedDigit()
+            .chartOverlay { proxy in
+                GeometryReader { geometry in
+                    Rectangle().fill(.clear).contentShape(.rect)
+                        .onContinuousHover { phase in
+                            guard case .active(let point) = phase, let plot = proxy.plotFrame,
+                                  let value: Double = proxy.value(atX: point.x - geometry[plot].minX)
+                            else { hovered = nil; return }
+                            let index = Int(value.rounded())
+                            hovered = steps.indices.contains(index) ? index : nil
                         }
-                    }
                 }
             }
-            .chartXAxis {
-                AxisMarks(values: labeledSteps(steps)) { value in
-                    AxisValueLabel {
-                        if let date = value.as(Date.self) { Text(verbatim: label(date, isShort: true)) }
-                    }
-                }
-            }
-            .frame(height: 110)
+            .frame(height: 130)
             .accessibilityLabel("\(store.metric.label)の推移")
-        }
-    }
-
-    /// 指した時点の値を、グラフの上の決まった行に出す。吹き出しは小さなグラフでは線を隠してしまう。
-    private func caption(steps: [Date], series: [UsageStore.Series]) -> some View {
-        let step = step(at: hovered, in: steps)
-        let index = step.flatMap(steps.firstIndex)
-        return HStack(spacing: 10) {
-            Text(step.map { label($0, isShort: false) } ?? (store.range == .today ? "1 時間ごと" : "1 日ごと"))
-                .foregroundStyle(.secondary)
-            Spacer()
-            ForEach(series.prefix(4)) { series in
-                HStack(spacing: 4) {
-                    Circle().fill(store.color(of: series.account)).frame(width: 7, height: 7)
-                    Text(index.map { value(series.values[$0]) } ?? store.settings.name(of: series.account))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                }
+            HStack {
+                Text(steps.first.map { Self.label($0, range: store.range) } ?? "")
+                Spacer()
+                Text(steps.last.map { Self.label($0, range: store.range) } ?? "")
             }
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
-        .font(.caption)
     }
 
-    private func value(_ value: Double) -> String {
-        store.metric == .cost ? Money.format(value) : TokenUsage.format(Int(value))
-    }
-
-    /// 右端に近い日付は文字が枠からはみ出して「12/…」と切れるので、手前までに等間隔で置く。
-    private func labeledSteps(_ steps: [Date]) -> [Date] {
-        let stride = max(Int((Double(steps.count) / 5).rounded(.up)), 1)
-        return steps.indices.filter { $0 % stride == 0 && Double($0) <= Double(steps.count) * 0.9 }.map { steps[$0] }
-    }
-
-    private func step(at date: Date?, in steps: [Date]) -> Date? {
-        guard let date else { return nil }
-        return steps.min { abs($0.timeIntervalSince(date)) < abs($1.timeIntervalSince(date)) }
-    }
-
-    private func label(_ date: Date, isShort: Bool) -> String {
+    static func label(_ date: Date, range: UsageRange) -> String {
         let style = Date.FormatStyle(locale: Locale(identifier: "ja_JP"))
-        if store.range == .today { return "\(Calendar.current.component(.hour, from: date))時" }
-        return date.formatted(isShort ? style.month(.defaultDigits).day() : style.month().day().weekday())
+        return range == .day ? "\(Calendar.current.component(.hour, from: date))時"
+            : date.formatted(style.month().day())
+    }
+
+    static func detail(_ date: Date, range: UsageRange) -> String {
+        let style = Date.FormatStyle(locale: Locale(identifier: "ja_JP")).month().day()
+        guard range == .day else { return date.formatted(style.weekday()) }
+        return "\(date.formatted(style)) \(label(date, range: .day))台"
     }
 }

@@ -27,7 +27,7 @@ public enum CSVExport {
     public static func run(store: UsageStore) {
         let names = Dictionary(store.detectedAccounts.map { ($0.id, store.settings.name(of: $0)) },
                                uniquingKeysWith: { $1 })
-        let content = csv(store.ledger.details(in: store.interval)) { names[$0] ?? $0 }
+        let content = csv(store.ledger.details(in: store.interval, store.filter)) { names[$0] ?? $0 }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.commaSeparatedText]
         panel.nameFieldStringValue = "Tokfuel \(LocalDay.string(from: store.now())) \(store.range.label).csv"

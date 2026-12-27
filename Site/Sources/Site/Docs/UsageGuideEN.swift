@@ -47,11 +47,11 @@ struct UsageGuideEN: StaticPage {
             Text("Open it for details").docsSubheading()
 
             Text("""
-            Click to see each account's remaining limits, time to reset, cost, and tokens. The \
-            vertical mark on a bar is where even use would put you. A trend chart and \
-            breakdowns by model and project follow; select an account to narrow them to it. \
-            Drag the panel off the menu bar to keep it open while you work. The menu at the top \
-            right exports the current period as CSV.
+            Click to open a panel that switches between cost, tokens, and limits. Cost and tokens \
+            show bars for the last 24 hours, 7, 30, or 90 days with breakdowns; point at a bar \
+            for that hour or day. Limits shows what is left and when it resets, with a mark where \
+            even use would put you. The button at the top right narrows everything to chosen \
+            accounts. Drag the panel off the menu bar to keep it open while you work.
             """)
             .foregroundStyle(.secondary)
 

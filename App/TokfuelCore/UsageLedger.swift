@@ -9,14 +9,30 @@ public struct UsageLedger: Sendable {
         public let model: String
     }
 
+    public struct Breakdown: Sendable, Equatable {
+        public var input = 0
+        public var cachedInput = 0
+        public var cacheWrite = 0
+        public var output = 0
+
+        public init(input: Int = 0, cachedInput: Int = 0, cacheWrite: Int = 0, output: Int = 0) {
+            self.input = input
+            self.cachedInput = cachedInput
+            self.cacheWrite = cacheWrite
+            self.output = output
+        }
+    }
+
     public struct Amount: Sendable, Equatable {
         public var cost = 0.0
         public var tokens = 0
+        public var breakdown = Breakdown()
         public var hasUnpriced = false
 
-        public init(cost: Double = 0, tokens: Int = 0, hasUnpriced: Bool = false) {
+        public init(cost: Double = 0, tokens: Int = 0, breakdown: Breakdown = Breakdown(), hasUnpriced: Bool = false) {
             self.cost = cost
             self.tokens = tokens
+            self.breakdown = breakdown
             self.hasUnpriced = hasUnpriced
         }
 
@@ -28,6 +44,10 @@ public struct UsageLedger: Sendable {
         static func += (lhs: inout Amount, rhs: Amount) {
             lhs.cost += rhs.cost
             lhs.tokens += rhs.tokens
+            lhs.breakdown.input += rhs.breakdown.input
+            lhs.breakdown.cachedInput += rhs.breakdown.cachedInput
+            lhs.breakdown.cacheWrite += rhs.breakdown.cacheWrite
+            lhs.breakdown.output += rhs.breakdown.output
             lhs.hasUnpriced = lhs.hasUnpriced || rhs.hasUnpriced
         }
     }
@@ -51,7 +71,11 @@ public struct UsageLedger: Sendable {
             hours[quarter] = hour
             let slot = Slot(hour: hour, account: entry.account, project: entry.project, model: entry.model)
             let cost = entry.cost(extraRates: extraRates)
-            amounts[slot, default: Amount()] += Amount(cost: cost ?? 0, tokens: entry.tokens.total,
+            let tokens = entry.tokens
+            amounts[slot, default: Amount()] += Amount(cost: cost ?? 0, tokens: tokens.total,
+                                                       breakdown: Breakdown(
+                                                        input: tokens.input, cachedInput: tokens.cacheRead,
+                                                        cacheWrite: tokens.cacheWrite, output: tokens.output),
                                                        hasUnpriced: cost == nil)
         }
         slots = amounts.map { ($0.key, $0.value) }.sorted { $0.slot.hour < $1.slot.hour }
@@ -149,9 +173,9 @@ public struct UsageLedger: Sendable {
     }
 
     /// 書き出し用の明細。1 時間ごとでは細かすぎるので 1 日に畳む。
-    public func details(in interval: DateInterval) -> [Detail] {
+    public func details(in interval: DateInterval, _ filter: UsageFilter = .all) -> [Detail] {
         var amounts: [Slot: Amount] = [:]
-        for (slot, amount) in slots(in: interval, .all) {
+        for (slot, amount) in slots(in: interval, filter) {
             amounts[Slot(hour: calendar.startOfDay(for: slot.hour), account: slot.account,
                          project: slot.project, model: slot.model), default: Amount()] += amount
         }

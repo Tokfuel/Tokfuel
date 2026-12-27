@@ -16,6 +16,23 @@ public enum MenuBarValue: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// 開いた画面の切り替え。
+public enum PanelTab: String, CaseIterable, Identifiable, Sendable {
+    case cost, tokens, limits
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .cost: return "コスト"
+        case .tokens: return "トークン"
+        case .limits: return "上限"
+        }
+    }
+
+    public var metric: UsageMetric { self == .tokens ? .tokens : .cost }
+}
+
 /// 開いた画面に出す部分。使わないものは外せる。
 public enum PanelSection: String, CaseIterable, Identifiable, Sendable {
     case chart, models, projects, caps

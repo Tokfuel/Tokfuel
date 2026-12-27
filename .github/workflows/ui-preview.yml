@@ -59,10 +59,11 @@ jobs:
           screen_title() {
             case "$1" in
               menubar) echo "メニューバー" ;;
-              panel) echo "使用状況" ;;
-              panel-dark) echo "使用状況 - ダーク" ;;
-              panel-tokens) echo "使用状況 - 今日のトークン" ;;
-              panel-focused) echo "使用状況 - アカウントで絞り込み" ;;
+              panel-cost) echo "使用状況 - コスト" ;;
+              panel-cost-dark) echo "使用状況 - コスト（ダーク）" ;;
+              panel-tokens) echo "使用状況 - トークン（24 時間）" ;;
+              panel-limits) echo "使用状況 - 上限" ;;
+              panel-filtered) echo "使用状況 - 会社のアカウントだけ" ;;
               panel-signin) echo "使用状況 - 取得できないとき" ;;
               panel-notice) echo "使用状況 - 統計送信のお知らせ" ;;
               panel-empty) echo "使用状況 - 履歴なし" ;;
@@ -75,7 +76,7 @@ jobs:
               *) echo "$1" ;;
             esac
           }
-          ORDER=(menubar panel panel-dark panel-tokens panel-focused panel-signin panel-notice panel-empty settings-general settings-accounts settings-caps settings-privacy cap-editor cap-alert)
+          ORDER=(menubar panel-cost panel-cost-dark panel-tokens panel-limits panel-filtered panel-signin panel-notice panel-empty settings-general settings-accounts settings-caps settings-privacy cap-editor cap-alert)
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

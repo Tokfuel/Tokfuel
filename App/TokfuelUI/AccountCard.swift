@@ -2,51 +2,19 @@ import SwiftUI
 import TokfuelCore
 import TokfuelStore
 
-struct AccountCard: View {
+private struct AccountTitle: View {
     @ObservedObject var store: UsageStore
     let account: UsageAccount
 
-    private var isFocused: Bool { store.focusedAccount == account.id }
-    private var color: Color { store.color(of: account) }
-
     var body: some View {
-        Button {
-            store.focusedAccount = isFocused ? nil : account.id
-        } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                header
-                if let limits = store.limits(of: account) { meters(limits) }
-                if let problem = store.problemDescription(of: account) {
-                    Label(problem, systemImage: "exclamationmark.triangle")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quinary, in: .rect(cornerRadius: 10))
-            .overlay {
-                RoundedRectangle(cornerRadius: 10)
-                    .strokeBorder(isFocused ? color : .clear, lineWidth: 2)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isFocused ? .isSelected : [])
-        .accessibilityHint(isFocused ? "絞り込みを解除します" : "下のグラフと内訳を、このアカウントだけにします")
-    }
-
-    private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 7) {
             Image(systemName: account.agent.symbolName)
                 .font(.callout.weight(.bold))
-                .foregroundStyle(color)
+                .foregroundStyle(store.color(of: account))
                 .frame(width: 16)
                 .accessibilityHidden(true)
             Text(store.settings.name(of: account))
                 .font(.headline)
-                .lineLimit(1)
             if let plan = store.plan(of: account) {
                 Text(plan)
                     .font(.caption.weight(.medium))
@@ -54,24 +22,75 @@ struct AccountCard: View {
                     .padding(.vertical, 1)
                     .background(.quaternary, in: .capsule)
             }
-            Spacer(minLength: 8)
-            amounts
         }
+        .lineLimit(1)
     }
+}
 
-    private var amounts: some View {
+private struct ProblemLabel: View {
+    let text: String
+
+    var body: some View {
+        Label(text, systemImage: "exclamationmark.triangle")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// コストとトークンの画面の 1 行。押すと、そのアカウントだけの表示に切り替わる。
+struct AccountUsageRow: View {
+    @ObservedObject var store: UsageStore
+    let account: UsageAccount
+
+    var body: some View {
         let amount = store.amount(of: account)
         let isUnknown = store.isUnknown(account)
-        return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(isUnknown ? "" : "\(TokenUsage.format(amount.tokens)) トークン")
+        let total = store.total.value(store.metric)
+        let other: UsageMetric = store.metric == .cost ? .tokens : .cost
+        Button { store.showOnly(account) } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline) {
+                    AccountTitle(store: store, account: account)
+                    Spacer(minLength: 8)
+                    Text(isUnknown ? "—" : UsageText.amount(amount, store.metric))
+                        .font(.headline)
+                }
+                HStack {
+                    Text(total > 0 ? UsageText.percent(amount.value(store.metric) / total) : "")
+                        .padding(.leading, 23)
+                    Spacer()
+                    Text(isUnknown ? "" : UsageText.amount(amount, other) + (other == .tokens ? " トークン" : ""))
+                }
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            Text(isUnknown ? "—" : UsageText.amount(amount, .cost))
-                .font(.headline)
-                .help(amount.hasUnpriced ? "単価の分からないモデルの分は含まれていません。" : "")
+                if let problem = store.problemDescription(of: account) { ProblemLabel(text: problem) }
+            }
+            .monospacedDigit()
+            .contentShape(.rect)
         }
-        .monospacedDigit()
-        .lineLimit(1)
+        .buttonStyle(.plain)
+        .help(store.isFiltered ? "押すと、すべてのアカウントに戻ります。" : "押すと、このアカウントだけを表示します。")
+    }
+}
+
+struct LimitCard: View {
+    @ObservedObject var store: UsageStore
+    let account: UsageAccount
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            AccountTitle(store: store, account: account)
+            if let limits = store.limits(of: account) {
+                meters(limits)
+            } else if store.problem(of: account) == nil {
+                Text("上限の情報がありません。")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            if let problem = store.problemDescription(of: account) { ProblemLabel(text: problem) }
+        }
+        .panelCard()
     }
 
     private func meters(_ limits: LimitStatus) -> some View {
@@ -79,7 +98,7 @@ struct AccountCard: View {
         let age = now.timeIntervalSince(limits.checkedAt)
         return VStack(alignment: .leading, spacing: 4) {
             ForEach(limits.windows) { window in
-                LimitRow(window: window, showsRemaining: store.settings.showsRemaining, color: color, now: now)
+                LimitRow(window: window, showsRemaining: store.settings.showsRemaining, color: store.color(of: account), now: now)
             }
             // 残りはエージェントが動いている間しか更新されない。古い値を今の値のように見せない。
             if age > 30 * 60 {
@@ -148,5 +167,13 @@ struct CapRow: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    func panelCard() -> some View {
+        padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.quinary, in: .rect(cornerRadius: 10))
     }
 }

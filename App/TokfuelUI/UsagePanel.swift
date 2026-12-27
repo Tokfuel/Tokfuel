@@ -16,13 +16,14 @@ public struct PanelActions {
     }
 }
 
-/// メニューバーから開く画面。上から順に、合計、アカウントごとの残りと利用、推移、内訳。
+/// メニューバーから開く画面。コスト、トークン、上限を切り替え、どれも選んだアカウントだけに絞れる。
 public struct UsagePanel: View {
     @ObservedObject var store: UsageStore
     @ObservedObject var settings: AppSettings
     @ObservedObject var updater: UpdateChecker
     let actions: PanelActions
     let maxHeight: CGFloat
+    @State private var hovered: Int?
 
     public init(store: UsageStore, updater: UpdateChecker, actions: PanelActions, maxHeight: CGFloat = 760) {
         self.store = store
@@ -67,86 +68,146 @@ public struct UsagePanel: View {
     }
 
     private var controls: some View {
-        HStack(spacing: 10) {
-            Picker("期間", selection: $store.range) {
-                ForEach(UsageRange.allCases) { Text($0.label).tag($0) }
+        VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                Text("使用状況").font(.headline)
+                Spacer()
+                filterMenu
+                moreMenu
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            Spacer(minLength: 0)
-            Picker("並べ方", selection: $store.metric) {
-                ForEach(UsageMetric.allCases) { Text($0.label).tag($0) }
+            Picker("表示", selection: $store.tab) {
+                ForEach(PanelTab.allCases) { Text($0.label).tag($0) }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            Menu {
-                Button("今すぐ更新") { store.refresh(isUserInitiated: true) }
-                Button("CSV として書き出す…", action: actions.exportCSV)
-                Divider()
-                Button("設定…") { actions.openSettings(nil) }
-                Button("フィードバックを送る…") { Feedback.open() }
-                Button("Tokfuel について", action: actions.showAbout)
-                Divider()
-                Button("Tokfuel を終了") { NSApp.terminate(nil) }
-            } label: {
-                Image(systemName: "ellipsis.circle")
+            // 上限は「今どれだけ残っているか」なので、期間を選んでも変わらない。
+            if store.tab != .limits {
+                Picker("期間", selection: $store.range) {
+                    ForEach(UsageRange.allCases) { Text($0.label).tag($0) }
+                }
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .accessibilityLabel("その他")
         }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .onChange(of: store.range) { hovered = nil }
+    }
+
+    private var filterMenu: some View {
+        Menu {
+            Button {
+                store.selectedAccounts = []
+            } label: {
+                if store.isFiltered { Text("すべてのアカウント") } else { Label("すべてのアカウント", systemImage: "checkmark") }
+            }
+            Divider()
+            ForEach(store.accounts) { account in
+                Toggle(settings.name(of: account), isOn: Binding(
+                    get: { store.filter.accounts.contains(account.id) },
+                    set: { _ in store.toggleSelection(of: account) }))
+            }
+        } label: {
+            Image(systemName: store.isFiltered
+                  ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .disabled(store.accounts.count < 2)
+        .help("表示するアカウントを選ぶ")
+        .accessibilityLabel("表示するアカウント")
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Button("今すぐ更新") { store.refresh(isUserInitiated: true) }
+            Button("CSV として書き出す…", action: actions.exportCSV)
+            Divider()
+            Button("設定…") { actions.openSettings(nil) }
+            Button("フィードバックを送る…") { Feedback.open() }
+            Button("Tokfuel について", action: actions.showAbout)
+            Divider()
+            Button("Tokfuel を終了") { NSApp.terminate(nil) }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("その他")
     }
 
     @ViewBuilder
     private var content: some View {
-        summary
-        VStack(spacing: 8) {
-            ForEach(store.activeAccounts) { AccountCard(store: store, account: $0) }
-            ForEach(store.idleAccounts) { IdleAccountRow(store: store, account: $0) }
-        }
-        if settings.isShown(.caps) { caps }
-        if store.hasUsage {
-            if settings.isShown(.chart) {
-                section("推移") { UsageChart(store: store) }
+        if store.isFiltered { filterNotice }
+        if store.tab == .limits {
+            VStack(spacing: 8) {
+                ForEach(store.activeAccounts) { LimitCard(store: store, account: $0) }
+                ForEach(store.idleAccounts) { IdleAccountRow(store: store, account: $0) }
             }
+            caps
+        } else {
+            // 上限の画面を開かないと気づけないのでは、知らせる意味が薄れる。
+            ForEach(store.visibleCaps.filter { $0.level != .ok }) { CapRow(status: $0) }
+            usage
+        }
+    }
+
+    private var filterNotice: some View {
+        let names = store.accounts.filter { store.filter.accounts.contains($0.id) }.map(settings.name)
+        return HStack {
+            Text("\(names.joined(separator: "、")) だけを表示中")
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer()
+            Button("すべて表示") { store.selectedAccounts = [] }
+                .buttonStyle(.link)
+        }
+        .font(.callout)
+    }
+
+    @ViewBuilder
+    private var usage: some View {
+        let rows = store.activeAccounts.filter { store.amount(of: $0).tokens > 0 || store.problem(of: $0) != nil }
+        VStack(alignment: .leading, spacing: 12) {
+            summary
+            if store.hasUsage, settings.isShown(.chart) { UsageChart(store: store, hovered: $hovered) }
+            if rows.isEmpty {
+                Text("この期間の利用はありません。").foregroundStyle(.secondary)
+            }
+            ForEach(rows) { AccountUsageRow(store: store, account: $0) }
+        }
+        .panelCard()
+        if store.hasUsage {
+            if store.tab == .tokens { section("トークンの内訳") { TokenBreakdown(amount: store.total) } }
             if settings.isShown(.models) { breakdown(.model) }
             if settings.isShown(.projects) { breakdown(.project) }
-        } else {
-            Text(focusedName.map { "この期間に \($0) の利用はありません。" } ?? "この期間の利用はありません。")
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
         }
     }
 
     private var summary: some View {
+        let step = hovered.flatMap { store.steps.indices.contains($0) ? $0 : nil }
         let total = store.total
-        let other: UsageMetric = store.metric == .cost ? .tokens : .cost
-        return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(UsageText.amount(total, store.metric))
-                .font(.system(size: 30, weight: .semibold))
-                .monospacedDigit()
-            Text(store.metric == .cost
-                 ? "\(UsageText.amount(total, other)) トークン" : "トークン・\(UsageText.amount(total, other))")
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-            Spacer()
-            Text("API 料金に換算")
-                .font(.caption)
+        let value = step.map { index in store.series.reduce(0) { $0 + $1.values[index] } }
+        let caption = step.map { UsageChart.detail(store.steps[$0], range: store.range) }
+            ?? (store.tab == .cost ? "API 料金に換算した額" : "\(UsageText.amount(total, .cost))（API 料金に換算）")
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(value.map { store.tab == .cost ? Money.format($0) : TokenUsage.format(Int($0)) }
+                 ?? UsageText.amount(total, store.metric))
+                .font(.system(size: 28, weight: .semibold))
+            Text(caption)
+                .font(.callout)
                 .foregroundStyle(.secondary)
                 .help("定額プランで支払う額ではなく、同じ量を API で使った場合の額です。")
         }
+        .monospacedDigit()
         .lineLimit(1)
         .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
     private var caps: some View {
-        let statuses = store.capStatuses
-        if statuses.isEmpty {
+        let statuses = store.visibleCaps
+        if !settings.isShown(.caps) || (statuses.isEmpty && !store.capStatuses.isEmpty) {
+            EmptyView()
+        } else if statuses.isEmpty {
             Button {
                 actions.openSettings(.caps)
             } label: {
@@ -171,12 +232,8 @@ public struct UsagePanel: View {
         }
     }
 
-    private var focusedName: String? {
-        store.focusedAccount.flatMap { id in store.accounts.first { $0.id == id } }.map(settings.name)
-    }
-
     private func breakdown(_ grouping: UsageLedger.Grouping) -> some View {
-        section(grouping.label + "別" + (focusedName.map { "（\($0)）" } ?? "")) {
+        section(grouping.label + "別") {
             BreakdownRows(store: store, rows: store.rows(by: grouping))
         }
     }
@@ -235,6 +292,40 @@ public struct UsagePanel: View {
         .font(.callout)
         .padding(10)
         .background(.quinary, in: .rect(cornerRadius: 10))
+    }
+}
+
+private struct TokenBreakdown: View {
+    let amount: UsageLedger.Amount
+
+    var body: some View {
+        let parts = amount.breakdown
+        let input = parts.input + parts.cachedInput + parts.cacheWrite
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
+            GridRow {
+                cell("キャッシュから読んだ入力", parts.cachedInput,
+                     input > 0 ? "入力の \(UsageText.percent(Double(parts.cachedInput) / Double(input)))" : "")
+                cell("新しい入力", parts.input, "")
+            }
+            GridRow {
+                cell("キャッシュに書いた入力", parts.cacheWrite, "")
+                cell("出力", parts.output, "")
+            }
+        }
+        .panelCard()
+    }
+
+    private func cell(_ title: String, _ count: Int, _ note: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title).font(.callout).foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(TokenUsage.format(count)).font(.title3.weight(.medium))
+                Text(note).font(.callout).foregroundStyle(.secondary)
+            }
+            .monospacedDigit()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 

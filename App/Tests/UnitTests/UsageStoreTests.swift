@@ -70,10 +70,32 @@ struct UsageStoreTests {
         #expect(store.total.cost == 14)
         #expect(store.accounts.map { store.amount(of: $0).cost } == [11, 3])
         #expect(store.accounts.map { store.today(of: $0).cost } == [2, 3])
-        store.focusedAccount = company
+        store.showOnly(store.accounts[1])
         #expect(store.rows(by: .model).map(\.amount.cost) == [3])
         #expect(store.series.map(\.id) == [company])
-        #expect(store.total.cost == 14)
+        #expect(store.total.cost == 3)
+        #expect(store.activeAccounts.map(\.id) == [company])
+        // メニューバーに出すものは設定で決めるので、画面の絞り込みには左右されない。
+        #expect(store.menuBarItems.count == 2)
+        store.showOnly(store.accounts[1])
+        #expect(!store.isFiltered)
+    }
+
+    @Test func 絞り込みは開き直しても続き相手がいなくなれば全部に戻る() async {
+        let defaults = scratchDefaults()
+        let sources = [StubSource(.claude), StubSource(.claude, "enterprise"), StubSource(.codex)]
+        func open(_ sources: [StubSource]) -> UsageStore {
+            UsageStore(settings: makeSettings(), defaults: defaults, sources: sources, now: { now })
+        }
+        let store = open(sources)
+        store.tab = .limits
+        store.toggleSelection(of: store.accounts[1])
+        #expect(open(sources).filter.accounts == [company])
+        #expect(open(sources).tab == .limits)
+        #expect(!open([StubSource(.claude)]).isFiltered)
+        store.toggleSelection(of: store.accounts[0])
+        store.toggleSelection(of: store.accounts[2])
+        #expect(!store.isFiltered)
     }
 
     @Test func 二つのフォルダに写った同じ記録は先のアカウントだけに数える() async {
@@ -137,7 +159,7 @@ struct UsageStoreTests {
         let store = await loadedStore([StubSource(.claude, reading: SourceReading(entries: [entry(.claude, 1)])),
                                        StubSource(.codex, reading: SourceReading(limits: limits(10)))])
         #expect(store.hasUsage)
-        store.focusedAccount = "codex"
+        store.showOnly(store.accounts[1])
         #expect(!store.hasUsage)
     }
 
@@ -187,6 +209,8 @@ struct UsageCapTests {
         #expect(store.capStatuses.map(\.used) == [75, 70, 48, 50, 300])
         #expect(store.capStatuses.map(\.level) == [.ok, .ok, .ok, .over, .ok])
         #expect(store.worstCapLevel == .over)
+        store.showOnly(store.accounts[0])
+        #expect(store.visibleCaps.map(\.used) == [75, 48])
     }
 
     @Test func 名前が無ければ対象から付ける() async {
@@ -367,13 +391,6 @@ struct TextFormatTests {
     @Test func フィードバックの宛先に載せるのは版だけ() {
         let url = Feedback.url(version: "1.2.3", system: .init(majorVersion: 26, minorVersion: 1, patchVersion: 0))
         #expect(url?.query(percentEncoded: false) == "template=feedback.yml&environment=Tokfuel 1.2.3 / macOS 26.1.0")
-    }
-
-    @Test func 端数のある目盛りは丸めない() {
-        #expect(UsageText.axis(0.5, metric: .cost, currency: .usd, rate: 0) == "$0.50")
-        #expect(UsageText.axis(10, metric: .cost, currency: .usd, rate: 0) == "$10")
-        #expect(UsageText.axis(500, metric: .cost, currency: .jpy, rate: 150) == "¥500")
-        #expect(UsageText.axis(1_500_000, metric: .tokens, currency: .jpy, rate: 150) == "1.5M")
     }
 }
 

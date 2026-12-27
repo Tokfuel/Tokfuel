@@ -26,7 +26,7 @@ private func ledger(_ entries: [UsageEntry]) -> UsageLedger { UsageLedger(entrie
 private func range(_ range: UsageRange, _ now: Date) -> DateInterval { range.interval(now: now, calendar: calendar) }
 
 struct UsageLedgerTests {
-    private let day = range(.today, date(7, 16, 15))
+    private let day = UsageCap.Period.day.interval(containing: date(7, 16), calendar: calendar)
 
     @Test func 期間の境目は次の期間に入る() {
         let ledger = ledger([entry(date(7, 15, 23, 59), 1), entry(date(7, 16), 2), entry(date(7, 17), 4)])
@@ -66,7 +66,7 @@ struct UsageLedgerTests {
                              entry(date(7, 16), 2, project: "/p/c"), entry(date(7, 16), nil, project: "/p/c")])
         let rows = Dictionary(uniqueKeysWithValues: ledger.rows(in: day, by: .project, metric: .cost)
             .map { ($0.title, $0.amount) })
-        #expect(ledger.total(in: day) == .init(cost: 2, tokens: 40, hasUnpriced: true))
+        #expect(ledger.total(in: day) == .init(cost: 2, tokens: 40, breakdown: .init(input: 40), hasUnpriced: true))
         #expect(rows["a"]?.isCostUnknown == true)
         #expect(rows["b"]?.isCostUnknown == false)
         #expect(rows["c"]?.isCostUnknown == false)
@@ -76,7 +76,7 @@ struct UsageLedgerTests {
         let rate = ModelRate(input: 100_000, cacheRead: 0, cacheWrite: 0, longCacheWrite: 0, output: 0)
         let ledger = UsageLedger(entries: [entry(date(7, 16), nil, model: "claude-new-9")],
                                  extraRates: ["claude-new-9": rate], calendar: calendar)
-        #expect(ledger.total(in: day) == .init(cost: 1, tokens: 10))
+        #expect(ledger.total(in: day) == .init(cost: 1, tokens: 10, breakdown: .init(input: 10)))
     }
 
     @Test func 推移は使わなかった日も0で埋める() {
@@ -86,6 +86,14 @@ struct UsageLedgerTests {
         let steps = UsageRange.week.steps(now: now, calendar: calendar)
         let series = ledger.series(steps: steps, end: range(.week, now).end, metric: .cost)
         #expect(series == ["claude": [0, 0, 0, 3, 0, 0, 4], "codex": [0, 0, 0, 0, 8, 0, 0]])
+    }
+
+    @Test func トークンの内訳を足し上げる() {
+        var first = entry(date(7, 16, 9), 1)
+        first.tokens = TokenUsage(input: 1, cacheRead: 20, cacheWrite: 300, longCacheWrite: 100, output: 4_000)
+        let total = ledger([first, entry(date(7, 16, 10), 1)]).total(in: day)
+        #expect(total.breakdown == .init(input: 11, cachedInput: 20, cacheWrite: 300, output: 4_000))
+        #expect(total.tokens == 4_331)
     }
 
     @Test func 書き出しは1日ごとに畳む() {
@@ -103,8 +111,12 @@ struct UsageRangeTests {
         #expect(UsageRange.month.steps(now: date(7, 16, 15), calendar: calendar).count == 30)
     }
 
-    @Test func 今日はまだ来ていない時間を描かない() {
-        #expect(UsageRange.today.steps(now: date(7, 16, 15, 30), calendar: calendar).last == date(7, 16, 15))
+    @Test func 二十四時間は今の1時間を最後に数える() {
+        let steps = UsageRange.day.steps(now: date(7, 16, 15, 30), calendar: calendar)
+        #expect(steps.count == 24)
+        #expect(steps.first == date(7, 15, 16))
+        #expect(steps.last == date(7, 16, 15))
+        #expect(range(.day, date(7, 16, 15, 30)).end == date(7, 16, 16))
     }
 }
 

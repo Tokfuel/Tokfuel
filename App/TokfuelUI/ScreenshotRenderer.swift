@@ -23,8 +23,7 @@ public enum ScreenshotRenderer {
             NSApp.setActivationPolicy(.accessory)
             if let path = output(for: "--screenshot", in: arguments) {
                 let store = fixtureStore()
-                // README では、残りとコストが 1 画面で分かるところまでを見せる。
-                [.models, .projects].forEach { store.settings.setShown(false, for: $0) }
+                store.settings.setShown(false, for: .projects)
                 try panel(store).write(to: URL(fileURLWithPath: path))
             } else if let path = output(for: "--ui-preview", in: arguments) {
                 let directory = URL(fileURLWithPath: path)
@@ -45,17 +44,22 @@ public enum ScreenshotRenderer {
 
     public static let screens: [(name: String, render: () throws -> Data)] = [
         ("menubar", { try capture(menuBar()) }),
-        ("panel", { try panel(fixtureStore()) }),
-        ("panel-dark", { try panel(fixtureStore(), dark: true) }),
+        ("panel-cost", { try panel(fixtureStore()) }),
+        ("panel-cost-dark", { try panel(fixtureStore(), dark: true) }),
         ("panel-tokens", {
             let store = fixtureStore()
-            store.metric = .tokens
-            store.range = .today
+            store.tab = .tokens
+            store.range = .day
             return try panel(store)
         }),
-        ("panel-focused", {
+        ("panel-limits", {
             let store = fixtureStore()
-            store.focusedAccount = "claude:enterprise"
+            store.tab = .limits
+            return try panel(store)
+        }),
+        ("panel-filtered", {
+            let store = fixtureStore()
+            store.selectedAccounts = [company.id]
             return try panel(store)
         }),
         ("panel-signin", { try panel(fixtureStore(problem: .credentialsRejected)) }),

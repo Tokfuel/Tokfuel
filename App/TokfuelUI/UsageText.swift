@@ -26,11 +26,4 @@ enum UsageText {
         let minutes = max(Int(seconds / 60), 1)
         return minutes >= 1_440 ? "\(minutes / 1_440)日" : minutes >= 60 ? "\(minutes / 60)時間" : "\(minutes)分"
     }
-
-    static func axis(_ amount: Double, metric: UsageMetric, currency: DisplayCurrency, rate: Double) -> String {
-        guard metric == .cost else { return TokenUsage.format(Int(amount)) }
-        let shown = rate > 0 ? currency : .usd
-        if shown != .jpy, amount != amount.rounded() { return shown.symbol + String(format: "%.2f", amount) }
-        return Money.formatAxis(amount, currency: currency, rate: rate)
-    }
 }

@@ -10,9 +10,11 @@ public final class UsageStore: ObservableObject {
     @Published public private(set) var lastRefresh: Date?
 
     @Published public var range: UsageRange { didSet { defaults.set(range.rawValue, forKey: Self.rangeKey) } }
-    @Published public var metric: UsageMetric { didSet { defaults.set(metric.rawValue, forKey: Self.metricKey) } }
-    /// カードを選ぶと、下のグラフと内訳をそのアカウントだけに絞る。
-    @Published public var focusedAccount: String?
+    @Published public var tab: PanelTab { didSet { defaults.set(tab.rawValue, forKey: Self.tabKey) } }
+    /// 画面に出すアカウント。空ならすべて。会社の分だけを見続ける人がいるので、閉じても覚えておく。
+    @Published public var selectedAccounts: Set<String> {
+        didSet { defaults.set(selectedAccounts.sorted(), forKey: Self.selectionKey) }
+    }
 
     public let settings: AppSettings
     private let defaults: UserDefaults
@@ -21,7 +23,8 @@ public final class UsageStore: ObservableObject {
     public let now: () -> Date
 
     private static let rangeKey = "usageRange"
-    private static let metricKey = "usageMetric"
+    private static let tabKey = "usageTab"
+    private static let selectionKey = "usageAccounts"
 
     public init(settings: AppSettings = .shared, defaults: UserDefaults = .standard,
                 sources: [any UsageSource], now: @escaping () -> Date = Date.init) {
@@ -30,7 +33,8 @@ public final class UsageStore: ObservableObject {
         self.sources = sources
         self.now = now
         range = UsageRange(rawValue: defaults.string(forKey: Self.rangeKey) ?? "") ?? .week
-        metric = UsageMetric(rawValue: defaults.string(forKey: Self.metricKey) ?? "") ?? .cost
+        tab = PanelTab(rawValue: defaults.string(forKey: Self.tabKey) ?? "") ?? .cost
+        selectedAccounts = Set(defaults.stringArray(forKey: Self.selectionKey) ?? [])
     }
 
     public func replaceSources(_ sources: [any UsageSource]) {
@@ -74,12 +78,12 @@ public final class UsageStore: ObservableObject {
 
     /// カードで見せるもの。使っていなくても、見ている期間に利用があれば含める。
     public var activeAccounts: [UsageAccount] {
-        accounts.filter { !isIdle($0) || amount(of: $0).tokens > 0 }
+        accounts.filter { isSelected($0) && (!isIdle($0) || amount(of: $0).tokens > 0) }
     }
 
     public var idleAccounts: [UsageAccount] {
         let active = Set(activeAccounts)
-        return accounts.filter { !active.contains($0) }
+        return accounts.filter { isSelected($0) && !active.contains($0) }
     }
 
     @discardableResult
@@ -117,7 +121,6 @@ public final class UsageStore: ObservableObject {
                 reading.entries = []
                 return reading
             }
-            if let focusedAccount, readings[focusedAccount] == nil { self.focusedAccount = nil }
             self.lastRefresh = self.now()
         }
     }
@@ -143,12 +146,32 @@ public final class UsageStore: ObservableObject {
     // 日付が変わると「今日」が動くので、値を覚えずそのつど今の時刻から求める。
 
     public var interval: DateInterval { range.interval(now: now()) }
-    private var filter: UsageFilter { UsageFilter(accounts: focusedAccount.map { [$0] } ?? []) }
+    public var metric: UsageMetric { tab.metric }
 
-    public var total: UsageLedger.Amount { ledger.total(in: interval) }
+    /// 選んだアカウントが 1 つも無くなったら、何も出ない画面にせず全部に戻す。
+    public var isFiltered: Bool { !filter.accounts.isEmpty }
+    public var filter: UsageFilter {
+        UsageFilter(accounts: selectedAccounts.intersection(accounts.map(\.id)))
+    }
+
+    private func isSelected(_ account: UsageAccount) -> Bool {
+        filter.accounts.isEmpty || filter.accounts.contains(account.id)
+    }
+
+    public func toggleSelection(of account: UsageAccount) {
+        var selection = filter.accounts
+        if selection.remove(account.id) == nil { selection.insert(account.id) }
+        selectedAccounts = selection.count == accounts.count ? [] : selection
+    }
+
+    public func showOnly(_ account: UsageAccount) {
+        selectedAccounts = filter.accounts == [account.id] ? [] : [account.id]
+    }
+
+    public var total: UsageLedger.Amount { ledger.total(in: interval, filter) }
 
     public var hasUsage: Bool {
-        let shown = ledger.total(in: interval, filter)
+        let shown = total
         return shown.tokens > 0 || shown.cost > 0
     }
 
@@ -157,7 +180,7 @@ public final class UsageStore: ObservableObject {
     }
 
     public func today(of account: UsageAccount) -> UsageLedger.Amount {
-        ledger.total(in: UsageRange.today.interval(now: now()), UsageFilter(accounts: [account.id]))
+        ledger.total(in: UsageCap.Period.day.interval(containing: now()), UsageFilter(accounts: [account.id]))
     }
 
     public func rows(by grouping: UsageLedger.Grouping) -> [UsageLedger.Row] {
@@ -175,6 +198,12 @@ public final class UsageStore: ObservableObject {
     public var series: [Series] {
         let values = ledger.series(steps: steps, end: interval.end, metric: metric, filter)
         return accounts.compactMap { account in values[account.id].map { Series(account: account, values: $0) } }
+    }
+
+    /// 絞り込んでいる間は、ほかのアカウントだけを見張るキャップを出さない。
+    public var visibleCaps: [CapStatus] {
+        let shown = filter.accounts
+        return capStatuses.filter { shown.isEmpty || $0.cap.accounts.isEmpty || !$0.cap.accounts.isDisjoint(with: shown) }
     }
 
     public var capStatuses: [CapStatus] { settings.caps.filter { $0.amount > 0 }.map(status) }
