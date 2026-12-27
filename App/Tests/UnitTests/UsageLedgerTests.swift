@@ -84,6 +84,13 @@ struct UsageLedgerTests {
         #expect(ledger.total(in: day) == .init(cost: 1, tokens: 10, breakdown: .init(input: 10)))
     }
 
+    /// 1 件ごとに正規表現を組み立てていた頃は、この件数で数秒かかり、使っている間ずっと CPU を使い切っていた。
+    @Test func 件数が多くても更新のたびに重くならない() {
+        let entries = (0..<20_000).map { entry(date(7, 16, 9), nil, model: "claude-opus-5-6", key: "\($0)") }
+        let clock = ContinuousClock()
+        #expect(clock.measure { _ = ledger(entries) } < .seconds(2))
+    }
+
     @Test func 推移は使わなかった日も0で埋める() {
         let ledger = ledger([entry(date(7, 13, 9), 1), entry(date(7, 13, 10), 2), entry(date(7, 16, 9), 4),
                              entry(date(7, 14, 9), 8, account: "codex"), entry(date(7, 9), 16)])

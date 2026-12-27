@@ -64,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             openSettings: { [weak self] in self?.open($0) },
             exportCSV: { [weak self] in self?.exportCSV(nil) },
             showAbout: { [weak self] in self?.showAbout(nil) }))
+        panel.onVisibilityChange = { [weak self] _ in self?.watch() }
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.target = self
         statusItem.button?.action = #selector(handleStatusItemClick)
@@ -141,7 +142,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func watch() {
-        watcher = PathWatcher(paths: store.watchedPaths) { [weak self] in
+        // エージェントは使っている間ずっと履歴を書く。メニューバーだけなら 1 分遅れで足り、開くときは必ず読み直す。
+        let latency: TimeInterval = panel.isVisible ? 5 : 60
+        watcher = PathWatcher(paths: store.watchedPaths, latency: latency) { [weak self] in
             Task { @MainActor in self?.store.refresh() }
         }
     }
