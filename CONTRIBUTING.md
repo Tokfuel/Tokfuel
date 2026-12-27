@@ -32,24 +32,13 @@ bash Scripts/screenshot.sh        # regenerate README + Site screenshots from th
 ```
 
 **Screenshots (README + download page).** `bash Scripts/screenshot.sh` renders the real
-`PopoverView` once and writes the same PNG to both `Assets/screenshot.png` (README) and
+usage panel once and writes the same PNG to both `Assets/screenshot.png` (README) and
 `Site/Assets/images/screenshot.png` (GitHub Pages). After a UI change, run it locally and
 commit both files — don't leave the Site copy stale. Releases also open a review PR with a
 fresh pair (see `.github/workflows/release.yml`); that path still wants a human look before
 merge.
 
-The app reads Claude Code transcripts under `~/.claude/projects/` directly (no hooks or extra setup) — if you use Claude Code at all, you already have data to exercise the UI. Claude cost analysis additionally needs `python3` (ships with the Xcode Command Line Tools) to run the bundled retok.
-
-**Debug section.** To check the menu-bar readout, icon colors, and budget alerts at an arbitrary
-amount instead of waiting for real usage, install a debug-configuration build:
-
-```bash
-bash Scripts/build.sh --debug   # debug build, with the Settings → デバッグ section
-```
-
-It lets you override today's / this month's cost or simulate "report not loaded". The whole
-feature is wrapped in `#if DEBUG`, so it is never compiled into the release build users install.
-Overrides are in-memory only — a relaunch always returns to real data.
+The app reads Claude Code transcripts under `~/.claude/projects/` directly (no hooks or extra setup) — if you use Claude Code at all, you already have data to exercise the UI.
 
 **App icon.** The design is not edited here. It lives as an Icon Composer document in
 [Tokfuel/icon](https://github.com/Tokfuel/icon); this repository only carries the exported
@@ -63,7 +52,7 @@ swift Assets/make-icon.swift   # rewrites Assets/AppIcon.iconset/ and Assets/App
 ### Coding style
 
 - SwiftUI + Swift Concurrency. UI-touching state lives on `@MainActor`.
-- Keep `UsageStore` the single source of truth for parsing and aggregation; `PopoverView` stays pure presentation.
+- Keep `UsageStore` the single source of truth for parsing and aggregation; views stay pure presentation.
 - Don't add dependencies unless there's a strong reason — staying dependency-free keeps the app trivial to build.
 - Match the existing file layout under [`App/Tokfuel/`](App/Tokfuel/).
 
@@ -76,7 +65,7 @@ swift Assets/make-icon.swift   # rewrites Assets/AppIcon.iconset/ and Assets/App
 
 - [ ] Builds cleanly: `swift build -c release`
 - [ ] Runs and behaves as expected on macOS 14+
-- [ ] UI changes include a screenshot or short GIF (maintainers can also add the `ui-preview 📸` label to a same-repo PR to have a bot render the popover — default and, with the footer's Update button showing, the update variant — settings — default/advanced/debug — and about screens — see `.github/workflows/ui-preview.yml`)
+- [ ] UI changes include a screenshot or short GIF (maintainers can also add the `ui-preview 📸` label to a same-repo PR to have a bot render the menu bar, usage panel, settings, and cap alert — see `.github/workflows/ui-preview.yml`)
 - [ ] README / README.ja.md updated if user-visible behavior changed
 - [ ] No new dependencies (or, if so, explained in the PR description)
 
@@ -123,21 +112,13 @@ bash Scripts/screenshot.sh        # README + Site のスクリーンショット
 ```
 
 **スクリーンショット（README + ダウンロードページ）。** `bash Scripts/screenshot.sh` は実物の
-`PopoverView` を 1 回描画し、同じ PNG を `Assets/screenshot.png`（README）と
+使用状況の画面を 1 回描画し、同じ PNG を `Assets/screenshot.png`（README）と
 `Site/Assets/images/screenshot.png`（GitHub Pages）の両方へ書き出します。UI を変えたら
 手元で実行して両ファイルをコミットしてください。Site 側だけ古いまま残さないこと。
 リリース時も同じペアを撮り直した確認用 PR が立ちます（`.github/workflows/release.yml`）。
 マージ前に目視してください。
 
-アプリは `~/.claude/projects/` 配下の Claude Code トランスクリプトを直接読みます（フックや追加設定は不要）。Claude Code を使っていれば、UI を確認するデータはすでに手元にあります。Claude のコスト分析だけは同梱 retok の実行に `python3`（Xcode Command Line Tools に同梱）が必要です。
-
-**デバッグセクション。** メニューバーの表示・アイコン色・予算アラートを、実際の使用量を待たずに任意の金額で確認できます。debug 構成のビルドを入れてください。
-
-```bash
-bash Scripts/build.sh --debug   # 設定に「デバッグ」セクションが付く debug ビルド
-```
-
-設定の一番下で、今日／今月のコストを上書きしたり「レポート未取得」を再現できます。この機能全体を `#if DEBUG` で囲んでいるため、ユーザーが入れるリリースビルドにはコンパイルされません。上書き値はメモリ上だけに持つため、再起動すれば必ず実データに戻ります。
+アプリは `~/.claude/projects/` 配下の Claude Code トランスクリプトを直接読みます（フックや追加設定は不要）。Claude Code を使っていれば、UI を確認するデータはすでに手元にあります。
 
 **アプリアイコン。** デザインはこのリポジトリでは編集しません。正本は [Tokfuel/icon](https://github.com/Tokfuel/icon) の Icon Composer ドキュメントで、ここが持つのは書き出した `Assets/icon-master.png` とそこから焼いた各サイズだけです。デザインを変えたら、Icon Composer から 1024×1024 の PNG を書き出してマスターを差し替え、焼き直してください。
 
@@ -148,7 +129,7 @@ swift Assets/make-icon.swift   # Assets/AppIcon.iconset/ と Assets/AppIcon.icns
 ### コーディングスタイル
 
 - SwiftUI + Swift Concurrency。UI に触る状態は `@MainActor` に置く。
-- パースと集計は `UsageStore` に集約（SSOT）。`PopoverView` は純粋な表示層に保つ。
+- パースと集計は `UsageStore` に集約（SSOT）。View は純粋な表示層に保つ。
 - 依存パッケージは原則追加しない（ビルドを最小に保ちたい）。
 - ファイル配置は既存の [`App/Tokfuel/`](App/Tokfuel/) に揃える。
 
@@ -161,7 +142,7 @@ swift Assets/make-icon.swift   # Assets/AppIcon.iconset/ と Assets/AppIcon.icns
 
 - [ ] ビルドが通る: `swift build -c release`
 - [ ] macOS 14+ で意図どおりに動く
-- [ ] UI 変更はスクリーンショットか短い GIF を添付（同一リポジトリの PR なら `ui-preview 📸` ラベルを付けて、ポップオーバー（既定・フッターにアップデートボタンが出た状態）・設定（既定/詳細展開/デバッグ展開）・About をまとめてボットに撮らせてもよい。fork からの PR では GitHub の権限制約で動かない — `.github/workflows/ui-preview.yml` 参照）
+- [ ] UI 変更はスクリーンショットか短い GIF を添付（同一リポジトリの PR なら `ui-preview 📸` ラベルを付けて、メニューバー・使用状況・設定・キャップのお知らせをまとめてボットに撮らせてもよい。fork からの PR では GitHub の権限制約で動かない — `.github/workflows/ui-preview.yml` 参照）
 - [ ] ユーザーから見える変更があれば README / README.ja.md も更新
 - [ ] 新規依存は追加しない（追加する場合は PR 本文で理由を説明）
 

@@ -22,16 +22,15 @@ public enum RemoteDiagnosticsPolicy {
 
     public static let allowedEventNames: Set<String> = [
         "app_launch",
-        "tab_open",
         "period_change",
         "settings_open",
         "setting_change",
         "notification_shown",
-        "popover_open",
+        "menu_open",
+        "window_open",
     ]
 
     public static let allowedMetaKeys: Set<String> = [
-        "tab",
         "key",
         "kind",
         "period",

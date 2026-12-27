@@ -1,75 +1,50 @@
 import SwiftUI
 import TokfuelBudget
 import TokfuelCore
-import TokfuelSettings
 import TokfuelStore
-import TokfuelAnalytics
-import TokfuelClaude
-import TokfuelCursor
 
 public struct BudgetAlertView: View {
-    public let content: BudgetAlertContent
+    public let status: CapStatus
     public var onClose: () -> Void = {}
     public var onOpenSettings: () -> Void = {}
 
-    private var accent: Color { content.isOver ? .red : .orange }
+    private var accent: Color { status.level.color ?? .accentColor }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            header
-            amounts
-            buttons
-        }
-        .padding(20)
-        .frame(width: 360)
-    }
-
-    private var header: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: content.isOver
-                  ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
-                .font(.system(size: 30))
-                .foregroundStyle(accent)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(content.message.title)
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: status.level == .over
+                      ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
+                    .font(.system(size: 30))
+                    .foregroundStyle(accent)
+                    .accessibilityHidden(true)
+                Text(BudgetMonitor.headline(for: status))
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("\(content.periodLabel)の予算")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
             }
-        }
-    }
-
-    private var amounts: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(Money.format(content.spend))
-                    .font(.system(size: 26, weight: .semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(accent)
-                Text("/ \(Money.format(content.limit))")
-                    .font(.callout)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(status.usedText)
+                        .font(.system(size: 26, weight: .semibold))
+                    Text("/ \(status.limitText)")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text(UsageText.percent(status.fraction))
+                        .font(.callout.weight(.medium))
+                }
+                .monospacedDigit()
+                LimitMeter(fraction: status.fraction, color: accent)
+                    .accessibilityHidden(true)
+            }
+            HStack {
                 Spacer()
-                Text("\(content.percent)%")
-                    .font(.callout.weight(.medium))
-                    .monospacedDigit()
-                    .foregroundStyle(accent)
+                Button("キャップの設定を開く", action: onOpenSettings)
+                Button("閉じる", action: onClose)
+                    .keyboardShortcut(.defaultAction)
             }
-            MeterBar(fraction: content.ratio, color: accent)
         }
-    }
-
-    private var buttons: some View {
-        HStack {
-            Spacer()
-            Button("閉じる", action: onClose)
-                .keyboardShortcut(.cancelAction)
-            Button("予算設定を開く", action: onOpenSettings)
-                .keyboardShortcut(.defaultAction)
-        }
+        .padding(20)
+        .frame(width: 380)
     }
 }

@@ -11,7 +11,7 @@ package_tokfuel_app() {
   mkdir -p "$app_dir/Contents/MacOS" "$app_dir/Contents/Resources"
   cp "$build_dir/$app_name" "$app_dir/Contents/MacOS/$app_name"
   cp "$project_dir/Info.plist" "$app_dir/Contents/Info.plist"
-  # リソースは target ごとのバンドル（Tokfuel_TokfuelClaude など）に分かれる。
+  # リソースは target ごとのバンドル（Tokfuel_TokfuelAnalytics など）に分かれる。
   # 名前を列挙すると target を増やしたときに漏れ、起動後に Bundle.module で落ちる。
   cp -R "$build_dir/${app_name}"_*.bundle "$app_dir/Contents/Resources/"
   cp "$project_dir/Assets/AppIcon.icns" "$app_dir/Contents/Resources/AppIcon.icns"

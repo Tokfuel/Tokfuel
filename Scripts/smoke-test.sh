@@ -1,5 +1,5 @@
 #!/bin/bash
-# 組み立てた .app を実際に起動し、落ちずに動き続けることを確かめる。CI 専用。
+# 組み立てた .app を実際に起動し、落ちずに動き続け、履歴を読めることを確かめる。CI 専用。
 # リソースの入れ忘れや署名の不整合は、起動するまで表に出ない。
 # 使い方: bash Scripts/smoke-test.sh <Tokfuel.app> <ログと画面の出力先>
 set -euo pipefail
@@ -34,6 +34,11 @@ for _ in $(seq "$SECONDS_TO_LIVE"); do
     exit 1
   fi
 done
+# 起動しているだけでなく、履歴を読み終えたことを保存された台帳で確かめる。
+if ! grep -q msg_smoke "$HOME/Library/Application Support/Tokfuel/history/claude.json"; then
+  echo "Tokfuel did not record the sample history" >&2
+  exit 1
+fi
 screencapture -x "$OUT/screen.png" || echo "warning: could not capture the screen" >&2
 ps -o time=,rss= -p "$PID" | tee "$OUT/usage.txt"
 kill "$PID"

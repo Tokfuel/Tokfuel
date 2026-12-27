@@ -15,14 +15,15 @@ public enum CursorDashboardService {
     private static let pageSize = 200
     private static let cacheTTL: TimeInterval = 120
 
-    public struct Snapshot: Equatable {
+    public struct Snapshot: Equatable, Sendable {
         var daily: [String: Double]
         var byModel: [String: Double]
+        var entries: [UsageEntry] = []
     }
 
     /// 取得の結果。`Snapshot?` では潰れてしまう 2 つの失敗を分ける——呼び出し側
     /// がサインイン導線を出すかどうかを決められるようにする。
-    public enum FetchOutcome: Equatable {
+    public enum FetchOutcome: Equatable, Sendable {
         case success(Snapshot)
         case noCredentials
         case unauthorized
@@ -100,6 +101,46 @@ public enum CursorDashboardService {
     }
 
 
+    private static let periodEndpoint =
+        URL(string: "https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage")!
+
+    /// 契約に含まれる利用枠。請求イベントと同じ相手・同じ認証で、送る中身は空。
+    public static func fetchLimits(dbPath: String, now: Date = Date(), accessToken: String? = nil,
+                                   session: HTTPPerformer? = nil) async -> LimitStatus? {
+        guard let token = accessToken ?? readAccessToken(dbPath: dbPath), !token.isEmpty else { return nil }
+        var request = URLRequest(url: periodEndpoint)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("1", forHTTPHeaderField: "connect-protocol-version")
+        request.setValue("Tokfuel", forHTTPHeaderField: "User-Agent")
+        request.httpBody = Data("{}".utf8)
+        guard let (data, response) = try? await (session ?? defaultPerformer)(request),
+              let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)
+        else { return nil }
+        return parseLimits(data, now: now)
+    }
+
+    static func parseLimits(_ data: Data, now: Date) -> LimitStatus? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let plan = root["planUsage"] as? [String: Any] else { return nil }
+        // 期間は文字列でも数値でも返ってくる。
+        func millis(_ key: String) -> Double? {
+            (root[key] as? String).flatMap(Double.init) ?? (root[key] as? NSNumber)?.doubleValue
+        }
+        let end = millis("billingCycleEnd").flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 / 1_000) : nil }
+        let start = millis("billingCycleStart").flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 / 1_000) : nil }
+        let duration = start.flatMap { start in end.map { $0.timeIntervalSince(start) } }
+        let windows = [("totalPercentUsed", "月"), ("autoPercentUsed", "月（Auto）"), ("apiPercentUsed", "月（API）")]
+            .compactMap { key, label in
+                (plan[key] as? NSNumber).map {
+                    LimitStatus.Window(id: key, label: label, usedPercent: $0.doubleValue,
+                                       resetsAt: end, duration: duration)
+                }
+            }
+        return windows.isEmpty ? nil : LimitStatus(windows: windows, checkedAt: now)
+    }
+
     public static func readAccessToken(dbPath: String) -> String? {
         guard let db = CursorSQLite.openReadOnly(path: dbPath) else { return nil }
         defer { sqlite3_close(db) }
@@ -131,6 +172,7 @@ public enum CursorDashboardService {
     ) async -> FetchOutcome {
         var daily: [String: Double] = [:]
         var byModel: [String: Double] = [:]
+        var entries: [UsageEntry] = []
         var page = 1
         var seen = 0
         var reportedTotal: Int?
@@ -161,6 +203,10 @@ public enum CursorDashboardService {
             reportedTotal = events.totalCount
             for event in events.events {
                 guard event.usd > 0 else { continue }
+                entries.append(UsageEntry(
+                    timestamp: Date(timeIntervalSince1970: event.timestampMillis / 1_000),
+                    agent: .cursor, model: event.model ?? "モデル不明",
+                    tokens: event.tokens, reportedCost: event.usd))
                 if let date = dayString(fromTimestampMillis: event.timestampMillis) {
                     daily[date, default: 0] += event.usd
                 }
@@ -174,7 +220,7 @@ public enum CursorDashboardService {
             if events.events.count < pageSize { break }
             page += 1
         }
-        return .success(Snapshot(daily: daily, byModel: byModel))
+        return .success(Snapshot(daily: daily, byModel: byModel, entries: entries))
     }
 
     private static func requestBody(startMillis: Int64, endMillis: Int64, page: Int) -> Data? {
@@ -207,6 +253,7 @@ public enum CursorDashboardService {
         let usd: Double
         let model: String?
         let charge: Charge
+        var tokens = TokenUsage()
     }
 
     public struct ParsedPage: Equatable {
@@ -228,9 +275,18 @@ public enum CursorDashboardService {
                 timestampMillis: millis,
                 usd: charge.usd,
                 model: model,
-                charge: charge)
+                charge: charge,
+                tokens: tokens(row))
         }
         return ParsedPage(totalCount: total, events: events)
+    }
+
+    private static func tokens(_ event: [String: Any]) -> TokenUsage {
+        guard let usage = event["tokenUsage"] as? [String: Any] else { return TokenUsage() }
+        return TokenUsage(input: intValue(usage["inputTokens"]) ?? 0,
+                          cacheRead: intValue(usage["cacheReadTokens"]) ?? 0,
+                          cacheWrite: intValue(usage["cacheWriteTokens"]) ?? 0,
+                          output: intValue(usage["outputTokens"]) ?? 0)
     }
 
     /// 名目額が入るので、金額欄から先に読むと請求されない利用まで積み上がる。

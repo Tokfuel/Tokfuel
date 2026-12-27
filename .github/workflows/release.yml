@@ -195,5 +195,5 @@ jobs:
           git push --force origin "$BRANCH"
           gh pr create --base main --head "$BRANCH" \
             --title "chore(assets): refresh README/Site screenshot for ${VERSION}" \
-            --body "Rendered from the real \`PopoverView\` at ${VERSION} by \`Scripts/screenshot.sh\` (#62). Updates both README and the download page. Merge if the new screenshot looks right." \
+            --body "Rendered from the real usage window at ${VERSION} by \`Scripts/screenshot.sh\` (#62). Updates both README and the download page. Merge if the new screenshot looks right." \
             || echo "a PR for $BRANCH is already open"

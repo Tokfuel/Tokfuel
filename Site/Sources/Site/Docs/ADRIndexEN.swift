@@ -28,6 +28,9 @@ struct ADRIndexEN: StaticPage {
                 ListItem {
                     Text("0002 — Split SPM targets into UI / Store / sources layers · Proposed · Issue #109")
                 }
+                ListItem {
+                    Text("0003 — Build a native usage ledger and show limits and cost per account · Proposed · Issue #5")
+                }
             }
 
             // MARK: ADR-0001

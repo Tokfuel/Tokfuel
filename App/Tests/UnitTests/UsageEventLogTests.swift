@@ -2,9 +2,7 @@ import Foundation
 import Testing
 @testable import TokfuelCore
 @testable import TokfuelSettings
-@testable import TokfuelClaude
 @testable import TokfuelCursor
-@testable import TokfuelCodex
 @testable import TokfuelBudget
 @testable import TokfuelAnalytics
 @testable import TokfuelStore
@@ -26,8 +24,8 @@ struct UsageEventLogTests {
 
     @Test func イベントを改行終端のJSONとして符号化する() throws {
         let line = try #require(UsageEventLog.encodeLine(
-            event: .tabOpen,
-            meta: ["tab": "cost"],
+            event: .menuOpen,
+            meta: ["kind": "cost"],
             date: date("2026-07-13T10:00:00Z")
         ))
         #expect(line.last == 0x0A)
@@ -35,6 +33,6 @@ struct UsageEventLogTests {
             JSONSerialization.jsonObject(with: line.dropLast()) as? [String: Any]
         )
         #expect(object["v"] as? Int == 1)
-        #expect(object["event"] as? String == "tab_open")
+        #expect(object["event"] as? String == "menu_open")
     }
 }

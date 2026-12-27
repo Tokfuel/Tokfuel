@@ -19,15 +19,10 @@ let package = Package(
             path: "App/TokfuelSettings"
         ),
         .target(
-            name: "TokfuelClaude",
+            name: "TokfuelAgents",
             dependencies: ["TokfuelCore"],
-            path: "App/TokfuelClaude",
-            resources: [
-                .copy("Resources/retok.py"),
-                .copy("Resources/locales"),
-                .copy("Resources/LICENSE-retok"),
-                .copy("Resources/README-retok.md"),
-            ]
+            path: "App/TokfuelAgents",
+            linkerSettings: [.linkedLibrary("sqlite3")]
         ),
         .target(
             name: "TokfuelCursor",
@@ -36,13 +31,8 @@ let package = Package(
             linkerSettings: [.linkedLibrary("sqlite3")]
         ),
         .target(
-            name: "TokfuelCodex",
-            dependencies: ["TokfuelCore", "TokfuelClaude"],
-            path: "App/TokfuelCodex"
-        ),
-        .target(
             name: "TokfuelBudget",
-            dependencies: ["TokfuelCore", "TokfuelSettings"],
+            dependencies: ["TokfuelCore", "TokfuelSettings", "TokfuelStore"],
             path: "App/TokfuelBudget"
         ),
         .target(
@@ -60,27 +50,12 @@ let package = Package(
         ),
         .target(
             name: "TokfuelStore",
-            dependencies: [
-                "TokfuelCore",
-                "TokfuelSettings",
-                "TokfuelClaude",
-                "TokfuelCursor",
-                "TokfuelCodex",
-                "TokfuelBudget",
-            ],
+            dependencies: ["TokfuelCore", "TokfuelSettings"],
             path: "App/TokfuelStore"
         ),
         .target(
             name: "TokfuelUI",
-            dependencies: [
-                "TokfuelCore",
-                "TokfuelSettings",
-                "TokfuelStore",
-                "TokfuelBudget",
-                "TokfuelAnalytics",
-                "TokfuelClaude",
-                "TokfuelCursor",
-            ],
+            dependencies: ["TokfuelCore", "TokfuelSettings", "TokfuelStore", "TokfuelBudget"],
             path: "App/TokfuelUI"
         ),
         .executableTarget(
@@ -88,9 +63,8 @@ let package = Package(
             dependencies: [
                 "TokfuelCore",
                 "TokfuelSettings",
-                "TokfuelClaude",
+                "TokfuelAgents",
                 "TokfuelCursor",
-                "TokfuelCodex",
                 "TokfuelBudget",
                 "TokfuelAnalytics",
                 "TokfuelStore",
@@ -104,9 +78,8 @@ let package = Package(
                 "Tokfuel",
                 "TokfuelCore",
                 "TokfuelSettings",
-                "TokfuelClaude",
+                "TokfuelAgents",
                 "TokfuelCursor",
-                "TokfuelCodex",
                 "TokfuelBudget",
                 "TokfuelAnalytics",
                 "TokfuelStore",

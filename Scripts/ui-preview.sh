@@ -3,7 +3,7 @@
 # 1 ディレクトリへ書き出す（TF-0034）。使い方: bash Scripts/ui-preview.sh [出力先ディレクトリ]
 #
 # 絵の中身（フィクスチャ・撮る画面の一覧）は App/TokfuelUI/ScreenshotRenderer.swift が持つ。
-# README 用の Scripts/screenshot.sh と同じく -AppleAccentColor 1 でアクセントカラーを固定し、
+# README 用の Scripts/screenshot.sh と同じく -AppleAccentColor 4 でアクセントカラーを固定し、
 # --ui-preview も #if DEBUG のため debug ビルドのバイナリで実行する。
 set -euo pipefail
 
@@ -12,10 +12,10 @@ OUT_DIR="${1:-$PROJECT_DIR/.build/ui-preview}"
 
 cd "$PROJECT_DIR"
 swift build
-"$PROJECT_DIR/.build/debug/Tokfuel" --ui-preview "$OUT_DIR" -AppleAccentColor 1
+"$PROJECT_DIR/.build/debug/Tokfuel" --ui-preview "$OUT_DIR" -AppleAccentColor 4
 
 # ウィンドウサーバに繋がらない環境では中身が空の画像ができてしまう。それを見逃さないよう、
-# 各ファイルの寸法と容量で描画できたことを確かめる（About はポップオーバーより小さいので
+# 各ファイルの寸法と容量で描画できたことを確かめる（設定はウインドウより小さいので
 # Scripts/screenshot.sh より緩いしきい値にする）。
 shopt -s nullglob
 files=("$OUT_DIR"/*.png)

@@ -31,81 +31,71 @@ struct UsageGuideJA: StaticPage {
             .listMarkerStyle(.ordered)
 
             Text("""
-            macOS 14 以降と、コスト分析用の python3（Xcode Command Line Tools に \
-            同梱済み）が必要。python3 が無い場合はコスト分析だけが緩やかに縮退し、 \
-            それ以外の機能は動き続ける。
+            macOS 14 以降が必要。ほかに入れるものは無い。
             """)
             .foregroundStyle(.secondary)
 
-            Text("メニューバーの見方").docsSubheading()
+            Text("メニューバーで確かめる").docsSubheading()
 
             Text("""
-            ⛽️ アイコンは今日または今月のコスト、パーセント、リングゲージのいずれかを \
-            表示する（設定で選択）。予算のしきい値に近づくとオレンジ、超えると赤に \
-            変わる。クリックするとポップオーバーが開き、現在のコスト、今日／今週／ \
-            今月／今年の推移チャート、モデル別内訳、高コストのセッション、節約の \
-            ヒント（retok の Claude 分析と Cursor 由来のもの）が見られる。
+            Claude、Codex、Cursor などの上限の残りが、アカウントごとに並ぶ。残り 20% で \
+            オレンジ、5% で赤になる。設定で、今日のコストかトークン数に切り替えられる。
             """)
             .foregroundStyle(.secondary)
 
-            Text("予算").docsSubheading()
+            Text("開いて詳しく見る").docsSubheading()
 
             Text("""
-            設定で月次・日次の上限を独立に設定できる。しきい値に近づくと、 \
-            通知・フローティングアラートウィンドウ・両方のいずれかで一度だけ \
-            知らせる。
+            クリックすると、コスト、トークン、上限を切り替えられる画面が開く。コストとトークンは \
+            24 時間、7 日、30 日、90 日の棒グラフと内訳で、棒を指すとその時間や日の値が出る。 \
+            上限には残りと回復までの時間が並び、縦の目印は均等に使った場合の位置を示す。 \
+            右上のボタンで、会社のアカウントだけのように絞り込める。画面をドラッグして \
+            切り離すと、ほかの作業中も出したままにできる。
             """)
             .foregroundStyle(.secondary)
 
-            Text("Cursor と Codex").docsSubheading()
+            Text("アカウントを分ける").docsSubheading()
 
             Text("""
-            Cursor がインストール済みでサインインもされていれば、今日の Cursor \
-            利用は Cursor 自身のダッシュボード API 経由で同じ合計・チャートに \
-            折り込まれる。サインアウトまたはオフラインのときはローカルの \
-            トークンスナップショットにフォールバックし、その旨を表示するので \
-            $0 表示が「未使用」と誤解されることはない。Codex CLI のローカル \
-            セッションログがあれば、そのコストは日次チャートで別の色として \
-            表示され、Claude の合計には混ざらない。設定では、合算 / Claude \
-            のみ / Cursor のみ / Codex のみ / 並列表示を選べる。
+            CLAUDE_CONFIG_DIR や CODEX_HOME で分けた ~/.claude-enterprise のようなフォルダは、 \
+            別のアカウントとして自動で見つかる。別の場所にあるフォルダは設定の「アカウント」で \
+            足す。名前、色、並び順、メニューバーに出すかどうかも同じ画面で決める。
             """)
             .foregroundStyle(.secondary)
 
-            Text("利用状況のエクスポート").docsSubheading()
+            Text("キャップを決める").docsSubheading()
 
             Text("""
-            ポップオーバーの ⋯ メニューから、表示中の期間の日次・月次 CSV を \
-            書き出せる。期間合計とモデル別コスト内訳も含む。チームの利用額を \
-            手動で集計する管理者向けで、それ自体が外部に送信されることはない。
+            設定の「キャップ」で、アカウントとモデルを選んで 1 日、1 週間、1 か月の上限を決める。 \
+            コストでもトークン数でもよい。目安に近づいたときと超えたときに 1 回ずつ知らせる。 \
+            エージェントの利用は止めない。
             """)
             .foregroundStyle(.secondary)
 
-            Text("設定でよく触る項目").docsSubheading()
+            Text("対応するエージェント").docsSubheading()
 
-            List {
-                ListItem {
-                    Text("メニューバー表示 — 今日／今月の金額、パーセント、リングゲージ。")
-                }
-                ListItem {
-                    Text("予算 — 月次・日次の上限と、通知／フローティングアラートの出し方。")
-                }
-                ListItem {
-                    Text("ソース表示 — 合算 / Claude のみ / Cursor のみ / Codex のみ / 並列。")
-                }
-                ListItem {
-                    Text("JPY 表示 — 有効時のみ為替レートを 1 日 1 回取得（利用データは送らない）。")
-                }
-                ListItem {
-                    Text("Analytics — 配布ビルドのみ。同意するまで OFF。送信面は AnalyticsService に集約。")
-                }
-            }
+            Text("""
+            Claude Code、Codex、Cursor、OpenCode、GitHub Copilot、Grok Build、Pi に対応する。 \
+            見つかったものは自動で集計に入り、設定の「アカウント」で外せる。外したものの \
+            データは読まない。
+            """)
+            .foregroundStyle(.secondary)
+
+            Text("金額の意味").docsSubheading()
+
+            Text("""
+            コストは従量課金のアカウントだけを足す。Claude の Pro や Codex の Plus のような定額プランは \
+            使ったぶんの額が無いので、トークン数と上限で見せる。見分けが違うときは設定の「アカウント」で \
+            直せる。額は公開単価か、エージェント自身の記録による。単価が分からないモデルは「—」とする。
+            """)
+            .foregroundStyle(.secondary)
 
             Text("アップデート").docsSubheading()
 
             Text("""
-            新しいバージョンがあると、ポップオーバーのフッターにアップデートボタンが \
-            出る。検知は起動時と以後 24 時間ごとの GitHub Releases ポーリング。 \
-            アセットのダウンロードはボタンを押したときだけ。
+            新しいバージョンがあると、開いた画面の上に知らせが \
+            出る。検知は起動時と以後 1 時間ごとの GitHub Releases ポーリング。 \
+            ダウンロードは「アップデート」を選んだときだけ。
             """)
             .foregroundStyle(.secondary)
 
@@ -116,7 +106,7 @@ struct UsageGuideJA: StaticPage {
                     .linkStyle(.underline(.heavy))
                 Link("プライバシー", target: "\(sitePath)/ja/docs/privacy")
                     .linkStyle(.underline(.heavy))
-                Link("機能一覧（GitHub）", target: "https://github.com/Tokfuel/Tokfuel#-features")
+                Link("機能一覧（GitHub）", target: "https://github.com/Tokfuel/Tokfuel/blob/main/README.ja.md")
                     .linkStyle(.underline(.heavy))
             }
         }

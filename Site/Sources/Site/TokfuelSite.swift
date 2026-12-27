@@ -4,7 +4,7 @@ import Ignite
 struct TokfuelSite: Site {
     var name = "Tokfuel"
     var titleSuffix = " – Tokfuel"
-    var description = "See what AI coding costs you, from the menu bar."
+    var description = "See what's left and what it costs, from the menu bar."
     // GitHub Pages serves this repo under /Tokfuel/ (org page "tokfuel.github.io" is
     // a different, nonexistent repo; this one gets a project-page subpath). `url`
     // carries that subpath so Ignite's asset generation (CSS/JS/favicon) resolves

@@ -16,9 +16,9 @@ UI や配布に触れた変更では、必要に応じて `bash Scripts/build.sh
 
 | Workflow | トリガー | 内容 |
 |---|---|---|
-| [ci.yml](../../.github/workflows/ci.yml) | `App/**` 等の変更 | macOS 上で `swift test` |
+| [ci.yml](../../.github/workflows/ci.yml) | `App/**` 等の変更 | macOS 上で `swift test`。配布物を組み立て、起動するところまで確かめる |
 | [site-ci.yml](../../.github/workflows/site-ci.yml) | `Site/**` の変更 | Site のビルド |
-| [ui-preview.yml](../../.github/workflows/ui-preview.yml) | ラベル `ui-preview 📸` | ポップオーバー等の画像プレビュー |
+| [ui-preview.yml](../../.github/workflows/ui-preview.yml) | ラベル `ui-preview 📸` | メニューバー、使用状況、設定などの画像プレビュー |
 | [bump-version.yml](../../.github/workflows/bump-version.yml) | 毎朝 5:00 / 手動 | 版を上げる PR を開く（定期実行は、前回のリリースからアプリが変わった日だけ） |
 | [release.yml](../../.github/workflows/release.yml) | `Info.plist` が main で変わったとき | 配布ビルド・起動確認・公証・GitHub Release |
 
@@ -35,9 +35,9 @@ UI や配布に触れた変更では、必要に応じて `bash Scripts/build.sh
 
 ## UI 変更の追加要件
 
-`PopoverView`、`SettingsView`、`AboutView` など表示を変える PR では、同じ差分で次も更新する。
+表示を変える PR では、同じ差分で次も更新する。
 
-- `ScreenshotRenderer.allScreens()` のフィクスチャ
+- `ScreenshotRenderer.screens` の画面（README 用も同じ仕組みで撮る）
 - [ui-preview.yml](../../.github/workflows/ui-preview.yml) の `ORDER` / `screen_title`
 - Point-Free VRT 参考画像（`SNAPSHOT_TESTING_RECORD=all swift test --filter MatchesReference`）
 

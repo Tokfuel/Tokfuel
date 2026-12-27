@@ -3,7 +3,7 @@ import Ignite
 struct Home: StaticPage {
     var path = "/"
     var title = "Tokfuel — See what AI coding costs you"
-    var description = "See what AI coding costs you, from the menu bar. A tiny, local-only SwiftUI app for macOS."
+    var description = "See what's left and what it costs, from the menu bar. A tiny, local-only SwiftUI app for macOS."
 
     var downloadURL = "https://github.com/Tokfuel/Tokfuel/releases/latest/download/Tokfuel-latest.dmg"
     var sourceURL = "https://github.com/Tokfuel/Tokfuel"
@@ -24,7 +24,7 @@ struct Home: StaticPage {
                     .fontWeight(.bold)
                     .foregroundStyle(.white)
 
-                Text("See what AI coding costs you — from the menu bar.")
+                Text("See what's left and what it costs — from the menu bar.")
                     .font(.lead)
                     .foregroundStyle(Color(hex: "#A1A1A6"))
                     .frame(maxWidth: 560)
@@ -46,7 +46,7 @@ struct Home: StaticPage {
         .horizontalAlignment(.leading)
 
         Section {
-            Image("/images/screenshot.png", description: "Tokfuel's menu-bar popover showing cost, budgets, and per-model breakdown")
+            Image("/images/screenshot.png", description: "Tokfuel panel showing remaining limits, cost, and tokens for each account")
                 .resizable()
                 .cornerRadius(12)
                 .frame(maxWidth: 720)
@@ -63,14 +63,12 @@ struct Home: StaticPage {
                     .fontWeight(.bold)
 
                 Text("""
-                Tokfuel reads what Claude Code, Codex CLI, and Cursor already \
-                leave on your Mac (~/.claude/projects/, ~/.codex/sessions/, and \
-                Cursor's local data) — no hooks, no setup. Each source stays \
-                labeled; nothing is mixed into a silent Claude total. Usage data \
-                and prompts never leave your Mac. The few network calls \
+                Tokfuel reads the usage history that Claude Code, Codex, Cursor, \
+                and other agents already keep on your Mac. No hooks, no setup. \
+                Usage data and prompts never leave your Mac. The few network calls \
                 (optional FX rate, Cursor pricing / dashboard when present, \
                 update checks, and — in distribution builds — Crashlytics plus \
-                opt-in Analytics) are listed on the privacy page.
+                anonymous Analytics you can turn off) are listed on the privacy page.
                 """)
                 .frame(maxWidth: 640)
                 .foregroundStyle(.secondary)

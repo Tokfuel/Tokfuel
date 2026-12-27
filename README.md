@@ -5,14 +5,12 @@
 <h1 align="center">Tokfuel</h1>
 
 <p align="center">
-  <strong>See what AI coding costs you — from the menu bar.</strong>
+  <strong>See what's left and what it costs — from the menu bar.</strong>
 </p>
 
 <p align="center">
-  A tiny SwiftUI menu-bar app (⛽️) for macOS.<br/>
-  It reads the transcripts Claude Code (and, if present, Codex CLI and Cursor) already write<br/>
-  under <code>~/.claude/projects/</code>, <code>~/.codex/sessions/</code>, and Cursor's local database,<br/>
-  and shows today's and period cost. Zero setup — everything stays on your Mac.
+  A macOS app (⛽️) that reads the usage history of Claude Code, Codex, and other agents and shows what it cost.<br/>
+  No setup. Everything is calculated on your Mac.
 </p>
 
 <p align="center">
@@ -30,110 +28,97 @@
 ---
 
 <p align="center">
-  <img src="Assets/screenshot.png" alt="Popover screenshot" width="560"/>
+  <img src="Assets/screenshot.png" alt="The usage panel that opens from the menu bar" width="440"/>
 </p>
 
 ## Features
 
-- 💵 **Cost at a glance**
+- ⛽️ **See what's left of every service, right in the menu bar**
 
-  Today's / period cost, daily and cumulative charts for today / this week / this month /
-  this year (calendar windows; week start is Sat/Sun/Mon in Settings), with a budget
-  reference line when the chart matches a calendar-month budget and a month-end pace
-  estimate otherwise, per-model breakdown, top sessions, and saving tips — retok's
-  Claude analysis plus Cursor-derived ones (model skew, models missing from the price
-  table, Cursor's share of the period), each badged with the source it came from.
-  Expand a tip to copy a ready-to-paste prompt that asks Claude how to act on it.
+  Tokfuel lines up the remaining limit of each account: Claude, Codex, Cursor, and more. It turns
+  orange at 20% left and red at 5%. You can show today's cost or tokens instead.
 
-- 🖱️ **Cursor, too**
+- 📊 **Open it to switch between cost, tokens, and limits**
 
-  If Cursor is installed and you're signed in, today's Cursor usage is folded into the
-  same total and chart via Cursor's own dashboard API (using the session Cursor already
-  keeps on disk — nothing to paste). Offline or signed-out, it falls back to local
-  token snapshots (often a lower bound on Cursor 3.x) and the popover says so, so a $0
-  Cursor figure is never mistaken for "I didn't use it". Usage that your plan covers —
-  the rows whose Cost column reads "-" on Cursor's own dashboard — is billed at nothing,
-  so it is not added to the total. Events that carry no readable cost field are priced
-  from Cursor's published price table instead, the same way the local path is; a model
-  the table doesn't list stays at $0 rather than getting a made-up rate. If the reason
-  is an expired
-  sign-in, the popover offers a button that brings Cursor to the front — you sign in there,
-  in Cursor's own UI, and Tokfuel picks the new session up. Pricing for the fallback path is
-  refreshed once a day from Cursor's published price table.
-  Top sessions lists Cursor conversations next to Claude's, estimated from the local
-  database (the dashboard API has no per-conversation breakdown).
-  In Settings, choose combined / Claude only / Cursor only / Codex only / side-by-side —
-  the popover and menu bar both follow that choice (budget gauges still use the included
-  sum). "Codex only" appears once Codex CLI is present on the Mac.
+  Cost and tokens show bars for the last 24 hours, 7, 30, or 90 days, with breakdowns by account,
+  model, and project. Limits lists what's left of the 5-hour and weekly windows and when they reset.
+  The vertical mark on each limit is where even use would put you; a bar shorter than the mark means
+  you're going too fast.
 
-- 🤖 **Codex, too**
+- 🔎 **Narrow it to just the work account**
 
-  If Codex CLI has local session logs (`~/.codex/sessions/`), its cost is estimated
-  separately (via the bundled retok script's own Codex pricing) and shown as its own
-  color in the daily chart, alongside session and token counts — never merged into
-  your Claude total.
+  The button at the top right picks which accounts to show. It applies to all three screens and is
+  still set the next time you open it.
 
-- 🚨 **Budgets**
+- 💴 **Never mix flat-rate and pay-as-you-go**
 
-  Independent monthly and daily limits.
-  Near a limit the ⛽️ icon turns orange; over it, red — with a heads-up.
-  Choose how you get it: a notification, a floating alert window that follows you into
-  full-screen Spaces, or both. Either way it fires once, when the level rises.
+  Cost shows only accounts billed by usage. Tokfuel never converts flat-rate use into dollars and adds
+  it in.
 
-- 📊 **Menu-bar readout**
+- 👥 **Count work and personal use separately**
 
-  Pick a metric (today, this month, both, prompts) and how to show it
-  (amount, percent, ring gauge, ring + percent, icon only) — or the *remaining* budget.
-  Percent and gauges measure against your budget limit or your 30-day daily average.
-  The gauge is either a ring (beside the ⛽️ icon or replacing it) or the ⛽️ icon itself
-  filling bottom-up like a fuel tank — blue inside budget, orange at the threshold, red over.
-  Today and this month are coloured independently. Live previews in Settings.
+  Folders you split with `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, such as `~/.claude-enterprise`, are
+  found automatically as separate accounts. You choose their names, colors, order, and whether they
+  appear in the menu bar.
 
-- ⚡ **Keeps up while you work**
+- 🔔 **Caps for exactly what you want to watch**
 
-  The readout refreshes every 10 minutes when nothing is happening. As soon as today's
-  cost moves, it switches to once a minute for the next 5 minutes (extended on every
-  further move) and the ⛽️ icon pulses so you can tell it is tracking live. No extra
-  network requests. Both the faster refresh and the pulse can be turned off in Settings,
-  and the pulse also stops in Low Power Mode or with Reduce Motion enabled.
+  Set a limit for chosen accounts and models: $250 a month on the company's Enterprise account, or
+  $20 a day on Opus. Caps work in cost or tokens. Tokfuel tells you once as you get close and once
+  when you pass it. It never blocks usage.
 
-- 🎨 **Appearance**
+- 🗂 **Keeps counting after history is deleted**
 
-  In Settings, choose System / Light / Dark for the popover, Settings, and About.
-  System follows macOS Appearance.
+  Claude Code deletes history after 30 days. Tokfuel keeps only the fields it needs for up to
+  two years, so past totals don't shrink. It never stores conversation content.
 
-- 💱 **USD or JPY**
+- 💱 **Five currencies**
 
-  Budgets and all amounts switch currency.
-  Daily rate via [Frankfurter](https://frankfurter.dev).
+  US dollars, Japanese yen, euros, British pounds, and Chinese yuan. Other than dollars,
+  amounts use the daily rate from [Frankfurter](https://frankfurter.dev).
 
-- 🔄 **In-app updates**
+The app's interface is in Japanese.
 
-  At launch and then every hour, the app checks
-  [GitHub Releases](https://github.com/akidon0000/Tokfuel/releases) for a newer version
-  and shows an **Update** button next to the popover's ⋯ menu. One click downloads the
-  release, verifies its code signature, swaps the app in place, and relaunches.
+### Supported agents
 
-- 📤 **CSV export**
+Agents found on your Mac are counted automatically. Turn one off under **アカウント** (Accounts) in
+Settings and Tokfuel stops reading its data.
 
-  The popover's ⋯ menu has two export entries — daily and monthly — for the currently
-  shown period. Daily writes one row per day (date, cost, output tokens); monthly
-  rolls the same numbers up to one row per calendar month. Both add period totals
-  (prompts, API requests, cache hit rate) and a per-model cost breakdown — everything
-  already in the retok report, no extra scanning. Useful for an admin collecting a
-  team's spend by hand (each member exports and shares the file); nothing is sent
-  anywhere on its own.
+| Agent | Reads | Cost | Limits |
+|---|---|---|---|
+| Claude Code | `~/.claude/projects` and `~/.claude.json` | Official API prices | ○ |
+| Codex | `~/.codex/sessions` | Official API prices | ○ |
+| GitHub Copilot | `~/.copilot/session-state` | Official API prices | — |
+| Cursor | Cursor's usage API | Cursor's records and published prices | ○ |
+| OpenCode | Database in `~/.local/share/opencode` | OpenCode's records, or API prices if missing | — |
+| Grok Build | `~/.grok/sessions` | Grok Build's records | — |
+| Pi | `~/.pi/agent/sessions` | Pi's records, or API prices if missing | — |
 
-- 🔒 **Local-first**
+Limits are the values each agent last received. Claude Code and Codex update them only while you use
+them, so Tokfuel shows their age once they are more than 30 minutes old.
 
-  Prompts and transcripts never leave your Mac. Network calls are: the opt-in
-  exchange-rate fetch; the update check against GitHub Releases at launch and every
-  hour (the release file downloads only when you click update); if Cursor is
-  installed, the daily price-table refresh; when signed into Cursor, a usage query to
-  Cursor's dashboard API (auth + date range only — no prompts); on **distribution
-  builds**, Crashlytics crash reports (no consent prompt); and, only if you opt in,
-  anonymous Firebase Analytics for app-UI events. Development builds never configure
-  Firebase. Details: [Privacy Policy](Docs/legal/PRIVACY.md) · [Terms of Use](Docs/legal/TERMS.md).
+Cost covers pay-as-you-go accounts only. Flat-rate plans such as Claude Pro or Max and Codex Plus have
+no per-use price, so Tokfuel leaves them out of cost and shows their tokens and limits instead. It
+detects the billing type from your plan, and you can change it in Settings.
+
+Pay-as-you-go amounts use official API prices or the agent's own records, without contract discounts. A
+model with no known price shows "—" and is left out of the total. Cursor usage covered by your plan
+isn't billed, so it isn't counted.
+
+### Network use
+
+Prompts and usage history never leave your Mac. Tokfuel connects only in these cases:
+
+| Destination | When | What is sent |
+|---|---|---|
+| GitHub Releases | At launch and every hour | Nothing (update check only) |
+| Cursor's usage API | When you're signed in to Cursor | Cursor's credentials and a date range (credentials only for the plan allowance) |
+| Cursor's price table | Once a day, if Cursor is installed | Nothing |
+| Frankfurter | Once a day, unless showing US dollars | Nothing |
+| Firebase Crashlytics | When a distributed build crashes | Crash diagnostics |
+| Firebase Analytics | Distributed builds; on by default, off in Settings | App actions (anonymous) |
+
+See the [Privacy Policy](Docs/legal/PRIVACY.md) and [Terms](Docs/legal/TERMS.md).
 
 ## Install
 
@@ -146,7 +131,6 @@
 **Requirements**
 
 - macOS 14 or later
-- `python3` for the cost analysis (ships with the Xcode Command Line Tools)
 
 **Build from source**
 
@@ -166,9 +150,8 @@ flowchart TB
   UI["TokfuelUI"]
   Store["TokfuelStore"]
   Settings["TokfuelSettings"]
-  Claude["TokfuelClaude"]
   Cursor["TokfuelCursor"]
-  Codex["TokfuelCodex"]
+  Agents["TokfuelAgents<br/>history readers"]
   Budget["TokfuelBudget"]
   Analytics["TokfuelAnalytics"]
   Core["TokfuelCore"]
@@ -176,27 +159,24 @@ flowchart TB
   App --> UI
   App --> Store
   App --> Settings
-  App --> Claude
   App --> Cursor
-  App --> Codex
+  App --> Agents
   App --> Budget
   App --> Analytics
   App --> Core
 
   UI --> Store
   UI --> Settings
+  UI --> Budget
   UI --> Core
 
   Store --> Settings
-  Store --> Claude
-  Store --> Cursor
-  Store --> Codex
-  Store --> Budget
   Store --> Core
 
-  Claude --> Core
   Cursor --> Core
-  Codex --> Core
+  Agents --> Core
+  Budget --> Store
+  Budget --> Settings
   Budget --> Core
   Settings --> Core
   Analytics --> Core
@@ -250,8 +230,9 @@ PRs welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Acknowledgements
 
-- **Cost analysis** — [retok](https://github.com/d-date/retok), bundled unmodified.
-  © [Daiki Matsudate (@d-date)](https://github.com/d-date), [MIT License](App/TokfuelClaude/Resources/LICENSE-retok).
+- **Cost analysis** — early versions of Tokfuel were built on [retok](https://github.com/d-date/retok) (© [Daiki Matsudate](https://github.com/d-date)).
+- **History formats** — informed by the implementation in [T3 Code](https://github.com/pingdotgg/t3code) (MIT License, © T3 Tools Inc.).
+- **Interface design** — informed by [usagimaru's articles and talks on macOS](https://zenn.dev/usagimaru) (Japanese).
 - **App icon** — designed with [Icon Composer](https://developer.apple.com/documentation/xcode/creating-your-app-icon-using-icon-composer);
   the source document lives in [Tokfuel/icon](https://github.com/Tokfuel/icon).
 - **Exchange rates** — [Frankfurter](https://frankfurter.dev).

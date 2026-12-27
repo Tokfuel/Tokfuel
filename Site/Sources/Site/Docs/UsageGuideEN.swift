@@ -31,82 +31,74 @@ struct UsageGuideEN: StaticPage {
             .listMarkerStyle(.ordered)
 
             Text("""
-            Requires macOS 14 or later, plus python3 for the cost analysis (already \
-            included with the Xcode Command Line Tools). Without python3, cost \
-            analysis degrades gracefully — everything else keeps working.
+            Requires macOS 14 or later. Nothing else to install.
             """)
             .foregroundStyle(.secondary)
 
-            Text("Reading the menu bar").docsSubheading()
+            Text("Check from the menu bar").docsSubheading()
 
             Text("""
-            The ⛽️ icon shows today's or this month's cost, a percent, or a ring \
-            gauge — pick which in Settings. It turns orange near a budget limit and \
-            red once you're over it. Click it to open the popover: current cost, a \
-            daily chart for today / this week / this month / this year, a per-model \
-            breakdown, top sessions, and saving tips (from retok's Claude analysis \
-            plus Cursor-derived ones).
+            The remaining limit of each account — Claude, Codex, Cursor, and more — sits in the \
+            menu bar. It turns orange at 20% left and red at 5%. Settings can switch it to \
+            today's cost or tokens.
             """)
             .foregroundStyle(.secondary)
 
-            Text("Budgets").docsSubheading()
+            Text("Open it for details").docsSubheading()
 
             Text("""
-            Set independent monthly and daily limits in Settings. Near a limit you \
-            get a heads-up — a notification, a floating alert window, or both — fired \
-            once when the level rises.
+            Click to open a panel that switches between cost, tokens, and limits. Cost and tokens \
+            show bars for the last 24 hours, 7, 30, or 90 days with breakdowns; point at a bar \
+            for that hour or day. Limits shows what is left and when it resets, with a mark where \
+            even use would put you. The button at the top right narrows everything to chosen \
+            accounts. Drag the panel off the menu bar to keep it open while you work.
             """)
             .foregroundStyle(.secondary)
 
-            Text("Cursor and Codex").docsSubheading()
+            Text("Separate accounts").docsSubheading()
 
             Text("""
-            If Cursor is installed and you're signed in, today's Cursor usage folds \
-            into the same total and chart via Cursor's own dashboard API. Signed out \
-            or offline, it falls back to local token snapshots and says so, so a $0 \
-            figure is never mistaken for "no usage". If Codex CLI has local session \
-            logs, its cost shows as its own color in the daily chart — never merged \
-            into the Claude total. In Settings, choose combined / Claude only / \
-            Cursor only / Codex only / side-by-side.
+            Folders you split with CLAUDE_CONFIG_DIR or CODEX_HOME, such as \
+            ~/.claude-enterprise, are found automatically as separate accounts. Add folders in \
+            other places under アカウント (Accounts) in Settings, where you also choose names, \
+            colors, order, and what appears in the menu bar.
             """)
             .foregroundStyle(.secondary)
 
-            Text("Exporting usage").docsSubheading()
+            Text("Set caps").docsSubheading()
 
             Text("""
-            The popover's ⋯ menu has daily and monthly CSV export for the currently \
-            shown period, each with period totals and a per-model cost breakdown — \
-            useful for an admin collecting a team's spend by hand. Nothing is sent \
-            anywhere on its own.
+            Under キャップ (Caps) in Settings, choose accounts and models and set a daily, weekly, \
+            or monthly limit in cost or tokens. Tokfuel tells you once as you get close and once \
+            when you pass it. It never blocks usage.
             """)
             .foregroundStyle(.secondary)
 
-            Text("Settings you’ll touch most").docsSubheading()
+            Text("Supported agents").docsSubheading()
 
-            List {
-                ListItem {
-                    Text("Menu bar — today’s / this month’s amount, a percent, or a ring gauge.")
-                }
-                ListItem {
-                    Text("Budgets — monthly and daily caps, plus notification / floating alert style.")
-                }
-                ListItem {
-                    Text("Sources — combined / Claude only / Cursor only / Codex only / side-by-side.")
-                }
-                ListItem {
-                    Text("JPY display — fetches FX once a day when enabled (no usage data on the wire).")
-                }
-                ListItem {
-                    Text("Analytics — distribution builds only; off until you consent. Events go through AnalyticsService.")
-                }
-            }
+            Text("""
+            Claude Code, Codex, Cursor, OpenCode, GitHub Copilot, Grok Build, and Pi. Agents \
+            found on your Mac are counted automatically. Turn one off in Settings and Tokfuel \
+            stops reading its data.
+            """)
+            .foregroundStyle(.secondary)
+
+            Text("What the amounts mean").docsSubheading()
+
+            Text("""
+            Cost adds up pay-as-you-go accounts only. Flat-rate plans such as Claude Pro or Codex \
+            Plus have no per-use price, so Tokfuel shows their tokens and limits instead. If it \
+            guessed the billing type wrong, change it under アカウント (Accounts) in Settings. \
+            Amounts use public prices or the agent's own records; unknown prices show "—".
+            """)
+            .foregroundStyle(.secondary)
 
             Text("Updates").docsSubheading()
 
             Text("""
-            When a newer version exists, an Update button appears in the popover \
-            footer. Detection polls GitHub Releases at launch and every 24 hours \
-            after; the asset downloads only when you click the button.
+            When a newer version exists, a notice appears at the \
+            top of the panel. Detection polls GitHub Releases at launch and every hour \
+            after; the download starts only when you choose it.
             """)
             .foregroundStyle(.secondary)
 

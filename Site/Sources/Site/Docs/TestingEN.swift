@@ -76,31 +76,22 @@ struct TestingEN: StaticPage {
 
             Text("Store / aggregation & display shaping").fontWeight(.bold)
             List {
-                ListItem { Text("UsageStore — totals, charts, per-model breakdown, refresh") }
-                ListItem { Text("CostChart / CostDisplayMode / Formatting — display shaping and modes") }
-                ListItem { Text("MenuBarReadout / MenuBarImage — menu-bar text and rendering") }
-                ListItem { Text("RefreshScheduler — idle vs active refresh intervals") }
+                ListItem { Text("UsageLedger / UsagePeriod — totals, periods, and comparisons") }
+                ListItem { Text("ModelPricing — agreement with official prices and handling of unknown models") }
+                ListItem { Text("UsageStore — combining agents, moving between periods, selection") }
             }
 
-            Text("Claude (retok)").fontWeight(.bold)
+            Text("Reading history").fontWeight(.bold)
             List {
-                ListItem { Text("RetokReport — report decoding") }
-                ListItem { Text("TranscriptScanner — transcript scanning") }
-                ListItem { Text("AdvicePrompt — saving-tip prompts") }
-            }
-
-            Text("Cursor / Codex").fontWeight(.bold)
-            List {
-                ListItem { Text("CursorDashboardService / CursorPricing / CursorPricingService — dashboard fetch and price table") }
-                ListItem { Text("CursorCostDriver / CursorAdvice — cost estimate and advice") }
-                ListItem { Text("CodexCostDriver — cost from Codex CLI sessions") }
+                ListItem { Text("TranscriptSource / OpenCodeSource — each agent's format, incremental reads, keeping deleted history") }
+                ListItem { Text("CursorSource / CursorDashboardService / CursorPricing — usage fetch and price table") }
             }
 
             Text("Budget / Settings / other").fontWeight(.bold)
             List {
-                ListItem { Text("BudgetMonitor — monthly / daily thresholds and once-per-level alerts") }
+                ListItem { Text("BudgetMonitor — per-cap thresholds and once-per-level alerts") }
                 ListItem { Text("AppSettings — UserDefaults-backed settings") }
-                ListItem { Text("CSVExportService — on-device CSV export") }
+                ListItem { Text("CSVExport — on-device CSV export") }
                 ListItem { Text("UpdateChecker — Releases polling and download boundary") }
                 ListItem { Text("HTTPClient / RemoteDiagnosticsPolicy / UsageEventLog — networking and diagnostics policy") }
                 ListItem { Text("ScreenshotRenderer — fixture screens for ui-preview") }
@@ -143,14 +134,13 @@ struct TestingEN: StaticPage {
             Text("UI preview (screenshots)").docsSubheading()
 
             Text("""
-            Keep new UI visible to reviewers. When you add or change PopoverView, \
-            SettingsView, AboutView, or any new standalone View (consent dialogs, alerts, \
-            …), update the following in the same PR:
+            Keep new UI visible to reviewers. When you add or change a screen or state, \
+            update the following in the same PR:
             """)
             .foregroundStyle(.secondary)
 
             List {
-                ListItem { Text("ScreenshotRenderer.allScreens() fixtures") }
+                ListItem { Text("ScreenshotRenderer.screens fixtures") }
                 ListItem { Text("ORDER / screen_title lists in ui-preview.yml") }
             }
 

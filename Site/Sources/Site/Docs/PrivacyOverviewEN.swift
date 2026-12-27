@@ -12,7 +12,7 @@ struct PrivacyOverviewEN: StaticPage {
 
             Text("""
             Tokfuel never sends usage data — prompts, transcripts, costs, or paths — \
-            from Claude Code, Cursor, or Codex CLI off your Mac. That rule has exactly \
+            from any agent off your Mac. That rule has exactly \
             the exceptions below, and nothing else.
             """)
             .foregroundStyle(.secondary)
@@ -21,8 +21,8 @@ struct PrivacyOverviewEN: StaticPage {
                 ListItem {
                     Text {
                         Code("ExchangeRateService")
-                        " — once a day, only if you enable JPY display, fetches the "
-                        "USD→JPY rate from "
+                        " — once a day, unless amounts are shown in US dollars, fetches "
+                        "exchange rates from "
                         Link("Frankfurter", target: "https://frankfurter.dev")
                         ". No usage data in the request."
                     }
@@ -32,8 +32,8 @@ struct PrivacyOverviewEN: StaticPage {
                         Code("CursorPricingService")
                         " — once a day, if Cursor is detected on your Mac, fetches "
                         "Cursor's own published price table to correct Cursor cost "
-                        "estimates. No usage data is sent; unpriced models are counted "
-                        "as $0 rather than guessed."
+                        "estimates. No usage data is sent; a model without a price is "
+                        "shown as unpriced rather than guessed."
                     }
                 }
                 ListItem {
@@ -42,16 +42,16 @@ struct PrivacyOverviewEN: StaticPage {
                         " — if Cursor is installed and you're signed in, calls Cursor's "
                         "own dashboard usage API using the session token Cursor already "
                         "keeps locally. Only an auth header and a date range are sent — "
-                        "never prompts or transcripts. Falls back to a local SQLite "
-                        "token snapshot on failure."
+                        "never prompts or transcripts. If that fails, shows "
+                        "what it fetched before."
                     }
                 }
                 ListItem {
                     Text {
                         Code("UpdateChecker")
-                        " — polls the public GitHub Releases API at launch and every 24 hours "
+                        " — polls the public GitHub Releases API at launch and every hour "
                         "to detect a new version. The release asset itself only "
-                        "downloads when you click Update in the popover. No usage data, "
+                        "downloads when you choose Update. No usage data, "
                         "transcripts, or identifiers in these requests."
                     }
                 }
@@ -65,14 +65,14 @@ struct PrivacyOverviewEN: StaticPage {
                 ListItem {
                     Text("""
                     Anonymous Firebase Analytics for app-UI events — distribution \
-                    builds and opt-in only, off by default.
+                    builds only. On by default; turn it off from the first screen or in Settings.
                     """)
                 }
             }
 
             Text("""
-            Everything else — cost analysis, budgets, charts, CSV export — runs \
-            entirely on-device by reading files Claude Code, Cursor, and Codex CLI \
+            Everything else — cost analysis, caps, charts, CSV export — runs \
+            entirely on-device by reading usage history the agents \
             already keep on your Mac.
             """)
             .foregroundStyle(.secondary)

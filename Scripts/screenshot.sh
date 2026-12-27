@@ -6,7 +6,7 @@
 #
 # 絵の中身（フィクスチャ・レイアウト）は App/TokfuelUI/ScreenshotRenderer.swift が持つ。
 # ここで渡す起動引数には理由がある:
-#   -AppleAccentColor 1  グラフやメーターの色は生成機のシステムアクセントカラーに従い、
+#   -AppleAccentColor 4  グラフやメーターの色は生成機のシステムアクセントカラーに従い、
 #                        AppKit は起動時にそれを読む。ブランドのオレンジに固定して、
 #                        どの機械・CI でも同じ絵になるようにする。
 # --screenshot は #if DEBUG のため、debug ビルドのバイナリで実行する。
@@ -27,7 +27,7 @@ swift build
 
 # 1 回だけ描画し、必要なら同じ PNG を両パスへ配る（描画コストを二重に払わない）。
 PRIMARY="${OUTS[0]}"
-"$PROJECT_DIR/.build/debug/Tokfuel" --screenshot "$PRIMARY" -AppleAccentColor 1
+"$PROJECT_DIR/.build/debug/Tokfuel" --screenshot "$PRIMARY" -AppleAccentColor 4
 
 # ウィンドウサーバに繋がらない環境では中身が空の画像ができてしまう。
 # それを README / Site にコミットしないよう、寸法と容量で描画できたことを確かめる。
@@ -35,7 +35,7 @@ WIDTH=$(sips -g pixelWidth "$PRIMARY" | awk '/pixelWidth:/ { print $2 }')
 HEIGHT=$(sips -g pixelHeight "$PRIMARY" | awk '/pixelHeight:/ { print $2 }')
 BYTES=$(stat -f%z "$PRIMARY")
 
-if [ "${WIDTH:-0}" -lt 1000 ] || [ "${HEIGHT:-0}" -lt 1000 ]; then
+if [ "${WIDTH:-0}" -lt 800 ] || [ "${HEIGHT:-0}" -lt 1000 ]; then
   echo "screenshot has unexpected dimensions: ${WIDTH}x${HEIGHT}" >&2
   exit 1
 fi

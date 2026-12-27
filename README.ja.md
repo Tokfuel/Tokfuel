@@ -5,14 +5,12 @@
 <h1 align="center">Tokfuel</h1>
 
 <p align="center">
-  <strong>AI コーディングのコストをメニューバーから一目で。</strong>
+  <strong>AI コーディングの残りとコストを、メニューバーからひと目で。</strong>
 </p>
 
 <p align="center">
-  macOS 向けの軽量な SwiftUI メニューバーアプリ（⛽️）です。<br/>
-  Claude Code が <code>~/.claude/projects/</code> に書き出すトランスクリプトを読み、<br/>
-  （あれば Codex CLI の <code>~/.codex/sessions/</code> や Cursor のローカルデータベースも読み、）<br/>
-  今日・期間のコストを表示します。セットアップ不要 — すべて Mac の中で完結します。
+  Claude Code や Codex などの上限の残り、コスト、トークン数を見せる macOS アプリ（⛽️）です。<br/>
+  セットアップは不要です。集計はすべて Mac の中で行います。
 </p>
 
 <p align="center">
@@ -30,100 +28,88 @@
 ---
 
 <p align="center">
-  <img src="Assets/screenshot.png" alt="ポップオーバーのスクリーンショット" width="560"/>
+  <img src="Assets/screenshot.png" alt="メニューバーから開く使用状況の画面" width="440"/>
 </p>
 
-## 特長
+## できること
 
-- 💵 **コストが一目で**
+- ⛽️ **各サービスの残りを、メニューバーでひと目で**
 
-  今日・期間のコスト、日別/累積グラフ（今日 / 今週 / 今月 / 今年の暦窓。週の始まりは設定で土・日・月を選択）。予算が暦月で表示が「今月」のときは上限の参照線、それ以外の暦月予算では月末着地の目安。モデル別内訳、高コストセッション、節約のヒント（retok の Claude 分析に加え、Cursor のモデル偏り・価格表に無いモデル・Cursor の比率をソース別のバッジ付きで）。ヒントを開くと、その指摘をどう直すかを Claude に相談するための文面をコピーできます。
+  Claude、Codex、Cursor などの上限の残りを、アカウントごとに並べます。残り 20% でオレンジ、5% で赤になります。
+  今日のコストやトークン数に切り替えることもできます。
 
-- 🖱️ **Cursor も**
+- 📊 **開けば、コスト、トークン、上限を切り替えて見られる**
 
-  Cursor がインストールされていてログイン済みなら、Cursor 自身のダッシュボード API から
-  今日の使用量を取り、同じ合計とグラフに含めます（Cursor がディスクに持つセッションを
-  使うだけで、トークンの手貼りは不要です）。オフラインや未ログインのときはローカルの
-  トークンスナップショットに落ちます（Cursor 3.x では下限推定になりがちです）。その場合は
-  ポップオーバーがその旨を出すので、0 円を「使っていない」と読み違えません。プランの枠内で
-  請求が発生しない利用（ダッシュボードの Cost 列が「-」の分）は実際に請求されないので、
-  金額に足しません。金額欄が読めないイベントは、ローカル経路と同じように Cursor 公式の
-  価格表から金額を出します。価格表に無いモデルは当て推量の単価を作らず 0 円のままです。
-  サインイン切れが
-  原因のときは Cursor を前面に出すボタンが出ます。サインインは Cursor 自身の画面で行い、
-  Tokfuel は新しいセッションを拾い直すだけです。
-  フォールバック用の価格表は公式公開表から 1 日 1 回更新します。
-  「高コストのセッション」には Cursor の会話も Claude と並べて出します
-  （会話単位の内訳はダッシュボード API に無いため、ローカルデータベースから起こした推定です）。
-  設定で合算 / Claude のみ / Cursor のみ / Codex のみ / 並べて表示を選べます（ポップオーバーと
-  メニューバーの両方に効き、予算ゲージは含めた側の合算のままです）。「Codex のみ」は
-  Codex CLI がこの Mac にあるときだけ選択肢に出ます。
+  コストとトークンは、24 時間、7 日、30 日、90 日の棒グラフと、アカウント、モデル、プロジェクトごとの内訳です。
+  上限には、5 時間枠や週の枠の残りと、回復までの時間が並びます。棒の縦の目印は、均等に使った場合の位置です。
+  目印より短ければ、ペースが速すぎます。
 
-- 🤖 **Codex も**
+- 🔎 **会社の分だけ、のように絞り込む**
 
-  Codex CLI のセッションログ（`~/.codex/sessions/`）があれば、同梱の retok スクリプトが
-  持つ Codex 向け価格表でコストを別建てで見積り、日次グラフにも専用の色で表示します
-  （セッション数・トークン数とあわせて表示、Claude の合計には混ぜません）。
+  右上のボタンで、見たいアカウントだけを選べます。3 つの画面すべてに効き、次に開いたときも続きます。
 
-- 🚨 **予算**
+- 💴 **定額と従量を混ぜない**
 
-  月と 1 日の上限を独立に設定。
-  上限が近づくと ⛽️ アイコンがオレンジ、超過で赤になって知らせます。
-  知らせ方は通知・アラートウィンドウ（全画面の Space でも前面に出ます）・両方から選べます。
-  どれを選んでも、出るのはレベルが上がったときの 1 回だけです。
+  コストに出すのは、従量課金のアカウントだけです。定額プランの利用を金額に換算して足すことはしません。
 
-- 📊 **メニューバー表示**
+- 👥 **個人用と会社用を分けて数える**
 
-  見る指標（今日、今月、両方、プロンプト数）と見せ方（金額、パーセント、リング、
-  リング + パーセント、アイコンのみ）を組み合わせて選べます。「予算までの残り」も選択できます。
-  パーセントとゲージの分母は、予算上限か過去 30 日の日次平均です。
-  ゲージの形はリング（⛽️ アイコンと並べる／置き換える）か、⛽️ アイコン自身が下から
-  塗り上がるタンクから選べます。予算内は青、しきい値でオレンジ、超過で赤になり、
-  今日と今月は別々に色が変わります。設定にプレビュー付き。
+  `CLAUDE_CONFIG_DIR` や `CODEX_HOME` で分けた `~/.claude-enterprise` のようなフォルダを、別のアカウントとして
+  自動で見つけます。名前、色、並び順、メニューバーに出すかどうかを変えられます。
 
-- ⚡ **使用中は追従**
+- 🔔 **対象を絞ったキャップ**
 
-  何も動いていないときの更新は 10 分間隔です。今日のコストが動いた瞬間から 5 分間だけ
-  1 分間隔に上げ（動くたびに 5 分へ延長）、その間は ⛽️ アイコンが明滅して追従中であることを
-  示します。通信は増えません。速める動作と明滅はそれぞれ設定でオフにでき、低電力モードと
-  「視差効果を減らす」が有効なときは明滅しません。
+  「会社の Enterprise だけで月 $250」「Opus だけで 1 日 $20」のように、アカウントとモデルを選んで上限を決められます。
+  コストのほかトークン数でも決められ、近づいたときと超えたときに 1 回ずつ知らせます。利用は止めません。
 
-- 🎨 **外観**
+- 🗂 **消えた履歴も数え続ける**
 
-  設定でシステム / ライト / ダークを選べます。ポップオーバー、設定、About に効き、
-  「システム」は macOS の外観に追従します。
+  Claude Code は 30 日を過ぎた履歴を消します。Tokfuel は集計に必要な項目だけを最長 2 年残すので、
+  過去の合計が減りません。会話の内容は残しません。
 
-- 💱 **ドル / 日本円**
+- 💱 **5 つの通貨**
 
-  予算入力を含む全金額の通貨を切り替え。
-  レートは [Frankfurter](https://frankfurter.dev) から 1 日 1 回取得します。
+  米ドル、日本円、ユーロ、英ポンド、人民元で表示できます。米ドル以外は
+  [Frankfurter](https://frankfurter.dev) のレート（1 日 1 回取得）で換算します。
 
-- 🔄 **アプリ内アップデート**
+### 対応するエージェント
 
-  起動時と以後 24 時間ごとに [GitHub Releases](https://github.com/akidon0000/Tokfuel/releases)
-  へ新しいバージョンがないか確認し、見つかるとポップオーバーの ⋯ の隣に「アップデート」
-  ボタンを出します。ワンクリックでリリースをダウンロードして署名を検証し、アプリを
-  差し替えて再起動します。
+見つかったものは自動で集計に入ります。設定の「アカウント」で外すと、そのデータは読みません。
 
-- 📤 **CSV 書き出し**
+| エージェント | 読むもの | 金額 | 上限の残り |
+|---|---|---|---|
+| Claude Code | `~/.claude/projects` と `~/.claude.json` | 公式の API 単価で計算 | ○ |
+| Codex | `~/.codex/sessions` | 公式の API 単価で計算 | ○ |
+| GitHub Copilot | `~/.copilot/session-state` | 公式の API 単価で計算 | — |
+| Cursor | Cursor の使用量 API | Cursor の記録と公式価格表 | ○ |
+| OpenCode | `~/.local/share/opencode` の DB | OpenCode の記録。無ければ API 単価で計算 | — |
+| Grok Build | `~/.grok/sessions` | Grok Build の記録 | — |
+| Pi | `~/.pi/agent/sessions` | Pi の記録。無ければ API 単価で計算 | — |
 
-  ポップオーバーの ⋯ メニューに「日別」「月別」2 つの書き出し項目があり、表示中の期間を
-  CSV に保存します。日別は 1 行 1 日（日付・コスト・出力トークン数）、月別は同じ値を
-  暦月単位で合算して 1 行 1 か月にします。どちらも期間合計（プロンプト数・API
-  リクエスト数・キャッシュヒット率）とモデル別のコスト内訳を添えます。すべて retok の
-  レポートに元からある値で、新しい走査はしません。チームの支出を手元で集計したい
-  管理者向けの機能で（各メンバーが書き出したファイルを共有する運用を想定）、
-  書き出し自体はどこにも送信しません。
+上限の残りは、各エージェントが最後に受け取った値です。Claude Code と Codex は使っている間だけ更新されるので、
+30 分より古いときはいつの値かを添えます。
 
-- 🔒 **ローカルファースト**
+金額は従量課金の分だけを出します。Claude の Pro や Max、Codex の Plus のような定額プランには使ったぶんの額が無いので、
+コストに含めず、トークン数と上限で見せます。定額か従量かは契約の種類から自動で見分け、設定で直せます。
 
-  プロンプトと transcript は Mac から出しません。通信するのは為替レート取得（オプトイン）、
-  GitHub Releases への更新確認（起動時と以後 24 時間ごと。リリースファイルのダウンロードは
-  アップデートを押したときだけ）、Cursor 導入時の価格表の 1 日 1 回の更新、Cursor ログイン時の
-  ダッシュボード使用量照会（認証と日付範囲のみ。プロンプト本文は送りません）、**配布ビルド**での
-  Crashlytics クラッシュレポート（同意プロンプトなし）、および設定で許可したときだけの
-  匿名 Firebase Analytics（アプリ UI 操作）です。開発用ビルドでは Firebase を起動しません。
-  詳細は[プライバシーポリシー](Docs/legal/PRIVACY.ja.md)と[利用規約](Docs/legal/TERMS.ja.md)へ。
+従量課金の額は、公式の API 単価で計算するか、エージェント自身の記録を使います。契約ごとの割引は反映しません。
+単価が分からないモデルは「—」と表示し、合計に含めません。Cursor でプランの枠内に収まった利用は、請求が
+発生しないので数えません。
+
+### 通信
+
+プロンプトや使用履歴を Mac の外へ送ることはありません。通信するのは次のときだけです。
+
+| 通信先 | いつ | 送るもの |
+|---|---|---|
+| GitHub Releases | 起動時と 1 時間ごと | なし（更新の確認だけ） |
+| Cursor の使用量 API | Cursor にサインインしているとき | Cursor の認証情報と日付の範囲（利用枠の問い合わせでは認証情報だけ） |
+| Cursor の価格表 | Cursor があるとき、1 日 1 回 | なし |
+| Frankfurter | 米ドル以外の表示のとき、1 日 1 回 | なし |
+| Firebase Crashlytics | 配布版がクラッシュしたとき | クラッシュの診断情報 |
+| Firebase Analytics | 配布版。はじめから送り、設定でオフにできる | アプリの操作（匿名） |
+
+詳しくは[プライバシーポリシー](Docs/legal/PRIVACY.ja.md)と[利用規約](Docs/legal/TERMS.ja.md)をご覧ください。
 
 ## インストール
 
@@ -136,7 +122,6 @@
 **動作環境**
 
 - macOS 14 以降
-- コスト分析に `python3`（Xcode Command Line Tools に同梱）
 
 **ソースからビルド**
 
@@ -156,9 +141,8 @@ flowchart TB
   UI["TokfuelUI"]
   Store["TokfuelStore"]
   Settings["TokfuelSettings"]
-  Claude["TokfuelClaude"]
   Cursor["TokfuelCursor"]
-  Codex["TokfuelCodex"]
+  Agents["TokfuelAgents<br/>履歴ファイルの読み取り"]
   Budget["TokfuelBudget"]
   Analytics["TokfuelAnalytics"]
   Core["TokfuelCore"]
@@ -166,27 +150,24 @@ flowchart TB
   App --> UI
   App --> Store
   App --> Settings
-  App --> Claude
   App --> Cursor
-  App --> Codex
+  App --> Agents
   App --> Budget
   App --> Analytics
   App --> Core
 
   UI --> Store
   UI --> Settings
+  UI --> Budget
   UI --> Core
 
   Store --> Settings
-  Store --> Claude
-  Store --> Cursor
-  Store --> Codex
-  Store --> Budget
   Store --> Core
 
-  Claude --> Core
   Cursor --> Core
-  Codex --> Core
+  Agents --> Core
+  Budget --> Store
+  Budget --> Settings
   Budget --> Core
   Settings --> Core
   Analytics --> Core
@@ -240,8 +221,9 @@ PR 歓迎です — [CONTRIBUTING.md](CONTRIBUTING.md) を参照してくださ�
 
 ## 謝辞
 
-- **コスト分析** — [retok](https://github.com/d-date/retok) を無改変で同梱。
-  © [Daiki Matsudate (@d-date)](https://github.com/d-date)、[MIT License](App/TokfuelClaude/Resources/LICENSE-retok)。
+- **コスト分析** — 初期の Tokfuel は [retok](https://github.com/d-date/retok)（© [Daiki Matsudate](https://github.com/d-date)）に支えられていました。
+- **履歴の形式** — [T3 Code](https://github.com/pingdotgg/t3code)（MIT License、© T3 Tools Inc.）の実装を参考にしました。
+- **画面の設計** — [usagimaru さんの macOS に関する記事と講演資料](https://zenn.dev/usagimaru)を参考にしました。
 - **アプリアイコン** — [Icon Composer](https://developer.apple.com/documentation/xcode/creating-your-app-icon-using-icon-composer) でデザイン。
   ソースドキュメントは [Tokfuel/icon](https://github.com/Tokfuel/icon) にあります。
 - **為替レート** — [Frankfurter](https://frankfurter.dev)。

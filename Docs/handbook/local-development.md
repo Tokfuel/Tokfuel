@@ -12,7 +12,7 @@ bash Scripts/setup.sh    # .githooks を core.hooksPath に登録
 swift build
 ```
 
-Claude Code の transcript が `~/.claude/projects/` にあれば、UI を実データで試せる。Claude のコスト分析には `python3`（Xcode CLT 付属）が必要。
+Claude Code の transcript が `~/.claude/projects/` にあれば、UI を実データで試せる。
 
 ## 日常のコマンド
 

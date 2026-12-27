@@ -27,6 +27,9 @@ struct ADRIndexJA: StaticPage {
                 ListItem {
                     Text("0002 — SPM を UI / Store / sources のレイヤーで分割する · Proposed · Issue #109")
                 }
+                ListItem {
+                    Text("0003 — 使用履歴を自前の台帳に集計し、アカウントごとの残りとコストを見せる · Proposed · Issue #5")
+                }
             }
 
             // MARK: ADR-0001

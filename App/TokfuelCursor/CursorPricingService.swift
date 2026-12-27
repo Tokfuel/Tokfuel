@@ -2,7 +2,7 @@ import Foundation
 import TokfuelCore
 
 /// 失敗は静かに諦め、既存のキャッシュ（無ければ空——未知のモデルと同じ扱いで 0 になる）に
-/// フォールバックする。retok と違い精度向上のオマケなので、失敗をユーザーに見せない。
+/// フォールバックする。精度を上げるためのおまけなので、失敗をユーザーに見せない。
 public enum CursorPricingService {
     public struct CachedRate: Codable, Sendable {
         public let key: String
@@ -59,7 +59,7 @@ public enum CursorPricingService {
 
     @discardableResult
     public static func refreshIfNeeded(now: Date = Date()) async -> Bool {
-        guard FileManager.default.fileExists(atPath: CursorCostDriver.defaultStateDBURL.path)
+        guard FileManager.default.fileExists(atPath: CursorSource.defaultStateDBURL.path)
         else { return false }
 
         let defaults = UserDefaults.standard

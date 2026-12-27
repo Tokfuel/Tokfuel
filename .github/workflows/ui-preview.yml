@@ -1,13 +1,10 @@
 name: UI Preview
 
-# ui-preview 📸 ラベルを付けると、メニューバー・設定・About・予算アラート・初回
-# Analytics 同意ダイアログの全画面（下の ORDER にある一覧。同じ画面の別状態も含む）を
-# 実物の UI からレンダリングし、PR コメントに絵として貼る
-# （TF-0034 / TF-0097）。render は Scripts/ui-preview.sh + ScreenshotRenderer.swift の
-# `allScreens()`（README 用スクリーンショットを撮る TF-0015 の `renderPNG` を土台にした拡張）に
-# 任せ、ここでは撮った PNG 群を publish するだけ。
-# PopoverView / SettingsView / AboutView / 新規の単独 View を足したら、
-# `ScreenshotRenderer.allScreens()` と下の ORDER / screen_title も同じ PR で更新する。
+# ui-preview 📸 ラベルを付けると、メニュー・使用状況・設定・予算アラートの全画面
+# （下の ORDER にある一覧。同じ画面の別状態も含む）を実物の UI から撮り、PR コメントに貼る。
+# 撮影は Scripts/ui-preview.sh と ScreenshotRenderer.swift の `screens` に任せ、
+# ここでは撮った PNG 群を publish するだけ。画面や状態を足したら ORDER / screen_title も更新する
+# （ORDER とのずれは ScreenshotRendererTests が落とす）。
 #
 # コメント本文は 2 列の HTML サムネ格子にする（縦積みだと画面数が増えたとき見渡せない）。
 # 各セルは小さめ画像 + 「原寸を開く」リンクで、同じ raw.githubusercontent.com URL を指す。
@@ -61,24 +58,25 @@ jobs:
           # macos ランナーの既定 bash は 3.2（連想配列非対応）なので case で代用する。
           screen_title() {
             case "$1" in
-              popover) echo "メニューバー（ポップオーバー・ダーク）" ;;
-              popover-light) echo "ポップオーバー - ライト外観（フッターの操作口コントラスト）" ;;
-              popover-update) echo "メニューバー - フッターにアップデートボタンが出た状態" ;;
-              popover-cursor-degraded) echo "メニューバー - Cursor の使用量が取得できていない状態" ;;
-              popover-cursor-signin) echo "メニューバー - Cursor のサインインが切れた状態" ;;
-              popover-sessions) echo "メニューバー - 末尾までスクロールした状態（高コストのセッション）" ;;
-              popover-advice) echo "メニューバー - 末尾までスクロールした状態（節約のヒント）" ;;
-              popover-advice-expanded) echo "メニューバー - 節約のヒントを開き、プロンプトをコピーできる状態" ;;
-              settings) echo "設定" ;;
-              settings-advanced) echo "設定 - 「詳細」を開いた状態" ;;
-              settings-debug) echo "設定 - 「デバッグ」を開いた状態" ;;
-              about) echo "About" ;;
-              budget-alert) echo "予算アラートのウィンドウ" ;;
-              analytics-consent) echo "初回 Analytics 同意ダイアログ" ;;
+              menubar) echo "メニューバー" ;;
+              panel-cost) echo "使用状況 - コスト" ;;
+              panel-cost-dark) echo "使用状況 - コスト（ダーク）" ;;
+              panel-tokens) echo "使用状況 - トークン（24 時間）" ;;
+              panel-limits) echo "使用状況 - 上限" ;;
+              panel-filtered) echo "使用状況 - 会社のアカウントだけ" ;;
+              panel-signin) echo "使用状況 - 取得できないとき" ;;
+              panel-notice) echo "使用状況 - 統計送信のお知らせ" ;;
+              panel-empty) echo "使用状況 - 履歴なし" ;;
+              settings-general) echo "設定 - 一般" ;;
+              settings-accounts) echo "設定 - アカウント" ;;
+              settings-caps) echo "設定 - キャップ" ;;
+              settings-privacy) echo "設定 - プライバシー" ;;
+              cap-editor) echo "キャップの編集" ;;
+              cap-alert) echo "キャップのお知らせ" ;;
               *) echo "$1" ;;
             esac
           }
-          ORDER=(popover popover-light popover-update popover-cursor-degraded popover-cursor-signin popover-sessions popover-advice popover-advice-expanded settings settings-advanced settings-debug about budget-alert analytics-consent)
+          ORDER=(menubar panel-cost panel-cost-dark panel-tokens panel-limits panel-filtered panel-signin panel-notice panel-empty settings-general settings-accounts settings-caps settings-privacy cap-editor cap-alert)
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

@@ -6,11 +6,11 @@
 
 ## これは何か
 
-**Tokfuel** は、Claude Code、Codex CLI、Cursor のコスト、プロンプト数、予算アラート、
-設定可能なメニューバーゲージを可視化する SwiftUI ネイティブの macOS メニューバーアプリ。
-フックも手動のトークン登録も要らず、これらのアプリがローカルに残しているデータを読むだけでよい。
-同じ Mac に Codex CLI（`~/.codex/sessions/`）や Cursor があれば、そのコストも推定する。ただし
-各ソースは独立に扱い、ラベルなしで Claude の合計に混ぜない。アプリ関連は
+**Tokfuel** は、AI コーディングエージェントの上限の残り、コスト、トークン数をメニューバーで見せる
+ネイティブの macOS アプリ。Claude Code、Codex、Cursor、OpenCode、GitHub Copilot、Grok Build、Pi に対応する。
+フックも手動のトークン登録も要らず、これらのツールがローカルに残しているデータを読むだけでよい。画面は
+「メニューバーで各アカウントの残りがひと目で分かり、開けば詳細がひと目で分かる」ことを軸にする（[ADR-0003](Docs/adr/0003-native-usage-ledger/0003-native-usage-ledger.ja.md)）。
+アプリ関連は
 [`App/`](App/) 配下に置く（実行ファイル [`App/Tokfuel/`](App/Tokfuel/)、SPM レイヤー
 [`App/TokfuelCore/`](App/TokfuelCore/) など、検証は [`App/Tests/`](App/Tests/) —
 UT [`UnitTests/`](App/Tests/UnitTests/)、IT [`IntegrationTests/`](App/Tests/IntegrationTests/)、
@@ -42,37 +42,37 @@ UT [`UnitTests/`](App/Tests/UnitTests/)、IT [`IntegrationTests/`](App/Tests/Int
 
 1. **ローカルオンリー**：Claude / Cursor / Codex 由来の利用データ（プロンプト、transcript、
    コスト、パスなど）を Mac の外に出さない。例外はオーナー承認済みの次だけ。
-   1. ユーザーが JPY 表示を有効にしたときは、`ExchangeRateService` が Frankfurter API から
-      USD→JPY レートを 1 日 1 回取得する（リクエストに使用状況データは載らない）。
+   1. ユーザーが米ドル以外の表示を選んだときは、`ExchangeRateService` が Frankfurter API から
+      対応通貨のレートを 1 日 1 回取得する（リクエストに使用状況データは載らない）。
    2. Mac に Cursor を検出したときは、`CursorPricingService` が Cursor 自身が公開している
       価格表（`cursor.com/docs/models-and-pricing`）を 1 日 1 回取得して Cursor のコスト推定を
       補正する。使用状況データは送らず、単なるページ取得にとどまる。`CursorPricing` は
       ハードコードした価格を持たず、価格を引けないモデル（未取得か、表に見つからない場合）は
-      当て推量のレートではなく $0 として計上する。
+      当て推量のレートを使わず、金額なしとして扱う。
    3. Cursor がインストール済みでサインインもされているときは、`CursorDashboardService` が
       Cursor のダッシュボード使用量 API（`api2.cursor.sh`）を呼ぶ。認証には Cursor がローカルの
       `state.vscdb` に保存済みのセッショントークンをそのまま使う。リクエストに載るのはこの
-      認証ヘッダと日付範囲だけで、プロンプトやローカルのトランスクリプトは送らない。失敗した
-      場合はローカル SQLite のトークンスナップショットへフォールバックする（Cursor 3.x では
-      空のことが多い）。
+      認証ヘッダと日付範囲だけ（契約の利用枠を問い合わせるときは認証ヘッダだけ）で、プロンプトやローカルのトランスクリプトは送らない。失敗した
+      場合は、前回までに取得した分をいつの時点のものか添えて表示する。
    4. `UpdateChecker` が公開の GitHub Releases API
-      （`api.github.com/repos/Tokfuel/Tokfuel/releases/latest`）を起動時に 1 回、以後 24 時間
+      （`api.github.com/repos/Tokfuel/Tokfuel/releases/latest`）を起動時に 1 回、以後 1 時間
       ごとにポーリングして新しいバージョンを検知する。リリースアセットのダウンロードは、
-      ユーザーがポップオーバーのフッターで「アップデート」ボタンを押したときだけ GitHub から
+      ユーザーが画面の「アップデート」を選んだときだけ GitHub から
       行う。これらのリクエストに使用状況データ、トランスクリプト、識別子は載らない。
    5. **配布ビルドのみ**（`Scripts/release.sh` の `-DTOKFUEL_DISTRIBUTION`）、
       Firebase Crashlytics へクラッシュレポートを送る（同意プロンプトなし。プロンプトや
       コストは載せない）。開発用ビルドでは `FirebaseApp.configure()` を呼ばない。
-   6. **配布ビルドかつ**ユーザーが Analytics に同意したときだけ、Firebase Analytics へ
-      匿名のアプリ UI イベントを送る（デフォルト OFF。送信面は `AnalyticsService` に集約）。
+   6. **配布ビルドかつ**ユーザーがオフにしていないときだけ、Firebase Analytics へ匿名のアプリ UI イベントを
+      送る（デフォルト ON。最初に開いた画面で知らせ、その場で断れる。以前に断った人には送らない。送信面は
+      `AnalyticsService` に集約）。アカウントとキャップの名前は、匿名の統計にも操作ログにも載せない。
 2. **ゼロセットアップの維持**：アプリは Claude Code のトランスクリプトを直接読む。機能を
-   動かすために、フック、外部ツールのインストール、Claude Code 側の設定を要求しない。
-3. **retok は無改変で同梱**：`App/TokfuelClaude/Resources/retok.py` と `locales/` は
- © Daiki Matsudate（MIT）。この場で編集せず、変更したい場合は上流へ PR を送る。
- `LICENSE-retok` とアプリ内のクレジット表記は維持する。出所と更新手順は
- [`README-retok.md`](App/TokfuelClaude/Resources/README-retok.md) にある。
-4. **python3 は任意の依存**：無い環境では Claude のコスト分析がエラーを表示する。設定、
-   プロンプト数、Cursor のフォールバックデータ、メニューバーアプリ本体は動き続けること。
+   動かすために、フック、外部ツールのインストール、Claude Code 側の設定を要求しない。自動で分かる
+   ことを初回の設定で尋ねない。
+3. **集計は自前の Swift で行う**：外部のスクリプトや実行環境（Python、Node など）を同梱も要求もしない。
+   保存する履歴は集計に要る項目だけにし、会話の内容は保存しない。
+4. **金額を捏造しない**：単価は公式ページの値を [`ModelPricing`](App/TokfuelCore/ModelPricing.swift) に書く。
+   表に無いモデルは「—」とし、似た名前の単価で代用しない。取得に失敗したソースを 0 円に見せない。
+   定額プランの利用は金額に換算せず、従量課金の額と足さない。
 5. **新規パッケージ依存の禁止**：Swift 6 / SwiftUI / macOS 14+、標準 SDK のみ。例外は
    オーナー承認済みの `firebase-ios-sdk`（Analytics と Crashlytics 製品のみ、#22）。
 
@@ -89,21 +89,15 @@ CI（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）が、`App/Tokfuel
 実行時に見える変更は、実アプリをインストールして観察する。
 `bash Scripts/build.sh` が `Tokfuel.app` を `/Applications` に配置して起動する（未検証の動作を
 動くと主張せず、組み込みの `verify` スキルで確かめる）。ヘッドレスで検証できるロジック
-（`BudgetMonitor` や `RetokReport` のデコードなど）は `App/Tests/UnitTests` にあり、新しい
+（`UsageLedger` や各エージェントの読み取りなど）は `App/Tests/UnitTests` にあり、新しい
 ロジックにはそこへテストを足す。実ユーザーの状態（`~/Library/Application Support/Tokfuel`）に
 触れるテストは書かない。
 
-`PopoverView`、`SettingsView`、`AboutView`、および単独で見せる新規 View（同意ダイアログや
-アラートなど）を追加または変更するときは、同じ PR で
-`ScreenshotRenderer.allScreens()` のフィクスチャ画面（と
-[`ui-preview.yml`](.github/workflows/ui-preview.yml) の `ORDER` / `screen_title` リスト）も
-追加または更新して、`ui-preview 📸` ラベルが新しい状態を実際に描画できるようにする。ライブな
-シングルトン経由でしか到達できないビュー（ネットワーク応答や実際のインストールパスに依存する
-もの）には、`AppSettings.shared` が `prepareDefaults()` からフィクスチャ値を受け取るのと
-同じ形で、注入可能なフィクスチャを用意する（`UpdateChecker.preview` を参照）。ダイアログや
-パネルの文面は SwiftUI の表示 View に置き、ランタイムとプレビューで同じ View を使う
-（`AnalyticsConsentView` を参照）。これを怠ると新しい UI はレビュアーに見えないままになる
-（ポップオーバーのアップデートボタンが、TF-0029 のフォローアップまで実際にそうだった）。
+画面や状態を追加または変更するときは、同じ PR で `ScreenshotRenderer.screens`（と
+[`ui-preview.yml`](.github/workflows/ui-preview.yml) の `ORDER` / `screen_title`）も更新して、
+`ui-preview 📸` ラベルが新しい状態を実際に描画できるようにする。`ORDER` とのずれはテストが落とす。
+UI は標準の部品を優先し、迷ったら [HIG](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos)
+に従う。オレンジと赤は上限とキャップの警告だけに使う。
 実装手順のチェックリストは [`implementation`](.agents/skills/implementation/SKILL.md) スキルに
 ある。
 
@@ -183,7 +177,7 @@ CI（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）が、`App/Tokfuel
 - コミットの subject は 72 文字未満で変更を言い切り、body には理由（why）を書く。
   `feat(<scope>):` のような type プレフィックスは従来どおり使う。ロードマップの Issue を
   実装する PR は、タイトル先頭に `[TF-NNNN]` を付け、続けて `日本語 / English` とする。
-- UI の状態は `@MainActor` に置く。`UsageStore` を唯一の情報源に保ち、`PopoverView` は
+- UI の状態は `@MainActor` に置く。`UsageStore` を唯一の情報源に保ち、View は
   純粋な表示層のまま。設定は `AppSettings`（UserDefaults ベース）に置く。
 - Git hooks は [`.githooks/`](.githooks/) で管理する。セッション開始時、クローン直後、または
   `.githooks/` に更新があったときは、次で取り込む。
