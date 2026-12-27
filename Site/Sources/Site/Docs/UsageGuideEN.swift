@@ -48,8 +48,8 @@ struct UsageGuideEN: StaticPage {
 
             Text("""
             Click to open a panel that switches between cost, tokens, and limits. Cost and tokens \
-            show bars for the last 24 hours, 7, 30, or 90 days with breakdowns; point at a bar \
-            for that hour or day. Limits shows what is left and when it resets, with a mark where \
+            cover the last 24 hours, 7, 30, or 90 days with breakdowns, and the chart switches \
+            between trend, cumulative, and time of day. Limits shows what is left and when it resets, with a mark where \
             even use would put you. The button at the top right narrows everything to chosen \
             accounts. Drag the panel off the menu bar to keep it open while you work.
             """)
