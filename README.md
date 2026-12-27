@@ -42,8 +42,8 @@
 
   Limits opens first, lining up what's left of the 5-hour and weekly windows and when they reset.
   Healthy windows stay calm in neutral gray so warnings stand out immediately. Cost and tokens let
-  you switch the chart between bars, cumulative pace, and a weekday-by-hour heatmap, and flip a
-  single breakdown view across accounts, models, projects, and token types.
+  you switch the chart between smooth trend curves, cumulative pace, and a weekday-by-hour heatmap,
+  and flip a single breakdown view across accounts, models, projects, and token types.
 
 - 🔎 **Narrow it to just the work account**
 

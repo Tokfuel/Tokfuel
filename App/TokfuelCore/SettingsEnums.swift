@@ -34,13 +34,13 @@ public enum PanelTab: String, CaseIterable, Identifiable, Sendable {
 }
 
 public enum UsageChartMode: String, CaseIterable, Identifiable, Sendable {
-    case bars, cumulative, heatmap
+    case trend, cumulative, heatmap
 
     public var id: String { rawValue }
 
     public var label: String {
         switch self {
-        case .bars: return "推移"
+        case .trend: return "推移"
         case .cumulative: return "累積"
         case .heatmap: return "時間帯"
         }

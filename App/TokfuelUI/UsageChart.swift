@@ -14,7 +14,16 @@ struct UsageChart: View {
 
     static let weekdayLabels = ["月", "火", "水", "木", "金", "土", "日"]
 
-    private struct Segment: Identifiable {
+    private struct Point: Identifiable {
+        let id: String
+        let seriesID: String
+        let label: String
+        let colorKey: String
+        let index: Int
+        let value: Double
+    }
+
+    private struct BandSegment: Identifiable {
         let id: String
         let label: String
         let colorKey: String
@@ -29,33 +38,32 @@ struct UsageChart: View {
         return nil
     }
 
-    private var barPlot: (segments: [Segment], peak: Double) {
+    private var trendPlot: (points: [Point], peak: Double) {
         let stepCount = store.steps.count
-        var tops = Array(repeating: 0.0, count: stepCount)
-        let segments: [Segment] = store.chartSeries.flatMap { series -> [Segment] in
-            series.values.indices.compactMap { index -> Segment? in
+        var peak = 0.0
+        let points: [Point] = store.chartSeries.flatMap { series -> [Point] in
+            series.values.indices.compactMap { index -> Point? in
                 guard index < stepCount else { return nil }
                 let value = series.values[index]
-                guard value > 0 else { return nil }
-                defer { tops[index] += value }
-                return Segment(id: "\(series.id)|\(index)", label: series.label, colorKey: series.colorKey,
-                               index: index, value: value, from: tops[index], to: tops[index] + value)
+                if value > peak { peak = value }
+                return Point(id: "\(series.id)|\(index)", seriesID: series.id, label: series.label,
+                             colorKey: series.colorKey, index: index, value: value)
             }
         }
-        return (segments, tops.max() ?? 0)
+        return (points, peak)
     }
 
-    private var cumulativePlot: (segments: [Segment], totals: [Double], finalTotal: Double) {
+    private var cumulativePlot: (segments: [BandSegment], totals: [Double], finalTotal: Double) {
         let stepCount = store.steps.count
         var tops = Array(repeating: 0.0, count: stepCount)
-        let segments: [Segment] = store.chartSeries.flatMap { series -> [Segment] in
+        let segments: [BandSegment] = store.chartSeries.flatMap { series -> [BandSegment] in
             let cumulative = series.cumulativeValues
-            return cumulative.indices.compactMap { index -> Segment? in
+            return cumulative.indices.compactMap { index -> BandSegment? in
                 guard index < stepCount else { return nil }
                 let value = cumulative[index]
                 defer { tops[index] += value }
-                return Segment(id: "\(series.id)|\(index)", label: series.label, colorKey: series.colorKey,
-                               index: index, value: value, from: tops[index], to: tops[index] + value)
+                return BandSegment(id: "\(series.id)|\(index)", label: series.label, colorKey: series.colorKey,
+                                   index: index, value: value, from: tops[index], to: tops[index] + value)
             }
         }
         return (segments, tops, tops.last ?? 0)
@@ -67,8 +75,8 @@ struct UsageChart: View {
 
     var body: some View {
         switch store.chartMode {
-        case .bars:
-            barsView
+        case .trend:
+            trendView
         case .cumulative:
             cumulativeView
         case .heatmap:
@@ -76,12 +84,18 @@ struct UsageChart: View {
         }
     }
 
-    private var barsView: some View {
+    private var trendView: some View {
         let steps = store.steps
-        let (segments, peak) = barPlot
+        let (points, peak) = trendPlot
         let activeStep = hoveredStep
+        let upperBound = max(peak * 1.08, 0.0001)
         return VStack(spacing: 4) {
             Chart {
+                RuleMark(y: .value("基準", 0))
+                    .foregroundStyle(Color.primary.opacity(0.08))
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+                    .accessibilityHidden(true)
+
                 if peak > 0 {
                     RuleMark(y: .value("最大", peak))
                         .foregroundStyle(.quaternary)
@@ -94,25 +108,54 @@ struct UsageChart: View {
                         }
                         .accessibilityHidden(true)
                 }
+
+                ForEach(points) { point in
+                    let color = store.seriesColor(for: point.colorKey)
+                    // 0 の区間を含む利用履歴で負の値へ沈み込まないよう、単調補間で滑らかな曲線にする。
+                    AreaMark(
+                        x: .value("日時", Double(point.index)),
+                        yStart: .value("基準", 0.0),
+                        yEnd: .value("利用", point.value),
+                        series: .value("系列面", point.seriesID)
+                    )
+                    .interpolationMethod(.monotone)
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [color.opacity(0.20), color.opacity(0.0)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .accessibilityHidden(true)
+
+                    LineMark(
+                        x: .value("日時", Double(point.index)),
+                        y: .value("利用", point.value),
+                        series: .value("系列線", point.seriesID)
+                    )
+                    .interpolationMethod(.monotone)
+                    .foregroundStyle(color)
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .accessibilityLabel("\(Self.detail(steps[point.index], range: store.range))、\(point.label)")
+                    .accessibilityValue(format(point.value))
+                }
+
                 if let activeStep {
                     RuleMark(x: .value("日時", Double(activeStep)))
-                        .foregroundStyle(.secondary.opacity(0.35))
+                        .foregroundStyle(.secondary.opacity(0.4))
                         .lineStyle(StrokeStyle(lineWidth: 1))
                         .accessibilityHidden(true)
-                }
-                ForEach(segments) { bar in
-                    // 棒の幅を刻み数に合わせて保ちたいので、BarMark ではなく四角形で積む。
-                    RectangleMark(
-                        xStart: .value("日時", Double(bar.index) - 0.28), xEnd: .value("日時", Double(bar.index) + 0.28),
-                        yStart: .value("利用", bar.from), yEnd: .value("利用", bar.to))
-                        .foregroundStyle(store.seriesColor(for: bar.colorKey))
-                        .opacity(activeStep == nil || activeStep == bar.index ? 1 : 0.35)
-                        .cornerRadius(steps.count > 40 ? 1 : 2)
-                        .accessibilityLabel("\(Self.detail(steps[bar.index], range: store.range))、\(bar.label)")
-                        .accessibilityValue(format(bar.value))
+
+                    ForEach(points.filter { $0.index == activeStep && $0.value > 0 }) { point in
+                        PointMark(x: .value("日時", Double(point.index)), y: .value("利用", point.value))
+                            .foregroundStyle(store.seriesColor(for: point.colorKey))
+                            .symbolSize(36)
+                            .accessibilityHidden(true)
+                    }
                 }
             }
-            .chartXScale(domain: -0.5...(Double(max(steps.count, 1)) - 0.5))
+            .chartXScale(domain: 0...Double(max(steps.count - 1, 1)))
+            .chartYScale(domain: 0...upperBound)
             .chartXAxis(.hidden)
             .chartYAxis(.hidden)
             .chartLegend(.hidden)
@@ -140,13 +183,15 @@ struct UsageChart: View {
                         yEnd: .value("利用", point.to),
                         series: .value("区分", point.colorKey)
                     )
-                    .foregroundStyle(store.seriesColor(for: point.colorKey).opacity(0.55))
+                    .interpolationMethod(.monotone)
+                    .foregroundStyle(store.seriesColor(for: point.colorKey).opacity(0.5))
                     .accessibilityHidden(true)
                 }
                 ForEach(Array(totals.enumerated()), id: \.offset) { index, totalValue in
                     LineMark(x: .value("日時", Double(index)), y: .value("合計", totalValue))
-                        .foregroundStyle(Color.primary.opacity(0.75))
-                        .lineStyle(StrokeStyle(lineWidth: 1.5))
+                        .interpolationMethod(.monotone)
+                        .foregroundStyle(Color.primary.opacity(0.78))
+                        .lineStyle(StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round))
                         .accessibilityLabel(Self.detail(steps[index], range: store.range))
                         .accessibilityValue("累積 \(format(totalValue))")
                 }
@@ -162,7 +207,7 @@ struct UsageChart: View {
                 }
             }
             .chartXScale(domain: 0...Double(max(steps.count - 1, 1)))
-            .chartYScale(domain: 0...max(finalTotal, 0.0001))
+            .chartYScale(domain: 0...max(finalTotal * 1.04, 0.0001))
             .chartXAxis(.hidden)
             .chartYAxis(.hidden)
             .chartLegend(.hidden)
@@ -171,11 +216,12 @@ struct UsageChart: View {
                     if finalTotal > 0, steps.count > 1 {
                         // 期間の頭から終わりまでの対角線を敷き、ペースの前倒しや急増が一目で分かるようにする。
                         GeometryReader { geometry in
-                            if let plot = proxy.plotFrame {
+                            // 上の余白まで伸ばすと、合計がいつもペースを下回って見える。
+                            if let plot = proxy.plotFrame, let top = proxy.position(forY: finalTotal) {
                                 let rect = geometry[plot]
                                 Path { path in
                                     path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-                                    path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+                                    path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + top))
                                 }
                                 .stroke(Color.primary.opacity(0.28), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
                             }
@@ -304,7 +350,7 @@ struct UsageChart: View {
         let ticks = Self.tickIndices(count: steps.count, range: store.range)
         return GeometryReader { geometry in
             let width = geometry.size.width
-            let count = max(steps.count, 1)
+            let span = CGFloat(max(steps.count - 1, 1))
             ZStack(alignment: .leading) {
                 ForEach(ticks, id: \.self) { index in
                     if index == 0 {
@@ -315,7 +361,7 @@ struct UsageChart: View {
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     } else {
                         Text(Self.label(steps[index], range: store.range))
-                            .position(x: (CGFloat(index) + 0.5) / CGFloat(count) * width, y: 7)
+                            .position(x: CGFloat(index) / span * width, y: 7)
                     }
                 }
             }

@@ -44,7 +44,7 @@ public final class UsageStore: ObservableObject {
         range = UsageRange(rawValue: defaults.string(forKey: Self.rangeKey) ?? "") ?? .week
         // メニューバーの既定が「上限の残り」なので、開いた直後も同じ切り口から見せる。
         tab = PanelTab(rawValue: defaults.string(forKey: Self.tabKey) ?? "") ?? .limits
-        chartMode = UsageChartMode(rawValue: defaults.string(forKey: Self.chartModeKey) ?? "") ?? .bars
+        chartMode = UsageChartMode(rawValue: defaults.string(forKey: Self.chartModeKey) ?? "") ?? .trend
         breakdownTab = UsageBreakdownTab(rawValue: defaults.string(forKey: Self.breakdownKey) ?? "") ?? .accounts
         selectedAccounts = Set(defaults.stringArray(forKey: Self.selectionKey) ?? [])
     }
