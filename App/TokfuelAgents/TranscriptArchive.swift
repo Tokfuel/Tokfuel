@@ -26,6 +26,7 @@ actor TranscriptArchive<Parser: TranscriptParser> {
     private var hasUnsavedChanges = false
     private var lastSaved = Date.distantPast
 
+    private static var chunkSize: Int { 4 << 20 }
     static var retention: TimeInterval { 730 * 86_400 }
     /// 全件を書き直すので、使っている間ずっと走ると重い。保存が遅れても、次の起動で続きから読み直せる。
     private static var saveInterval: TimeInterval { 15 * 60 }
@@ -65,13 +66,33 @@ actor TranscriptArchive<Parser: TranscriptParser> {
             ?? FileRecord(modified: modified, offset: 0, parser: Parser(), entries: [])
         guard let handle = try? FileHandle(forReadingFrom: url) else { return }
         defer { try? handle.close() }
-        guard (try? handle.seek(toOffset: record.offset)) != nil,
-              let data = try? handle.readToEnd() ?? Data() else { return }
+        guard (try? handle.seek(toOffset: record.offset)) != nil else { return }
 
-        // 書き込み途中の最終行は、次に読むときまで残しておく。
-        let end = data.lastIndex(of: UInt8(ascii: "\n")).map { data.index(after: $0) } ?? data.startIndex
+        // 1 本で数百 MB ある履歴もある。一度に読んだり、解いた JSON を最後まで抱えたりすると、
+        // 初回の読み込みだけでメモリを何 GB も使う。
+        var pending = Data()
+        var isReading = true
+        while isReading {
+            isReading = autoreleasepool {
+                guard let chunk = try? handle.read(upToCount: Self.chunkSize), !chunk.isEmpty else { return false }
+                pending.append(chunk)
+                // 書き込み途中の最終行は、次に読むときまで残しておく。
+                guard let newline = pending.lastIndex(of: UInt8(ascii: "\n")) else { return true }
+                let end = pending.index(after: newline)
+                Self.append(pending[..<end], to: &record)
+                record.offset += UInt64(pending.distance(from: pending.startIndex, to: end))
+                pending = Data(pending[end...])
+                return true
+            }
+        }
+        record.modified = modified
+        archive.files[url.path] = record
+        hasUnsavedChanges = true
+    }
+
+    private static func append(_ lines: Data, to record: inout FileRecord) {
         let markers = Parser.markers.map { Data($0.utf8) }
-        for line in data[..<end].split(separator: UInt8(ascii: "\n")) {
+        for line in lines.split(separator: UInt8(ascii: "\n")) {
             guard markers.contains(where: { line.range(of: $0) != nil }),
                   let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any]
             else { continue }
@@ -81,10 +102,6 @@ actor TranscriptArchive<Parser: TranscriptParser> {
                 record.entries.append(entry)
             }
         }
-        record.offset += UInt64(data.distance(from: data.startIndex, to: end))
-        record.modified = modified
-        archive.files[url.path] = record
-        hasUnsavedChanges = true
     }
 
     private func saveIfNeeded(now: Date) {
