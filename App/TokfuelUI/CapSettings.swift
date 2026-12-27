@@ -100,7 +100,9 @@ struct CapEditor: View {
                 LabeledContent("上限:") {
                     HStack(spacing: 4) {
                         if cap.metric == .cost { Text(store.settings.limitCurrency.symbol) }
-                        TextField("上限", value: $cap.amount, format: .number)
+                        TextField("上限", value: Binding(get: { cap.amount > 0 ? cap.amount : nil },
+                                                       set: { cap.amount = $0 ?? 0 }),
+                                  format: .number, prompt: Text(cap.metric == .cost ? "100" : "10,000,000"))
                             .labelsHidden()
                             .multilineTextAlignment(.trailing)
                             .frame(width: 120)

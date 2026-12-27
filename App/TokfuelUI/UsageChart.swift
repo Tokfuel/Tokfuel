@@ -68,7 +68,7 @@ struct UsageChart: View {
                 }
             }
             .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: 5)) { value in
+                AxisMarks(values: labeledSteps(steps)) { value in
                     AxisValueLabel {
                         if let date = value.as(Date.self) { Text(verbatim: label(date, isShort: true)) }
                     }
@@ -101,6 +101,12 @@ struct UsageChart: View {
 
     private func value(_ value: Double) -> String {
         store.metric == .cost ? Money.format(value) : TokenUsage.format(Int(value))
+    }
+
+    /// 右端に近い日付は文字が枠からはみ出して「12/…」と切れるので、手前までに等間隔で置く。
+    private func labeledSteps(_ steps: [Date]) -> [Date] {
+        let stride = max(Int((Double(steps.count) / 5).rounded(.up)), 1)
+        return steps.indices.filter { $0 % stride == 0 && Double($0) <= Double(steps.count) * 0.9 }.map { steps[$0] }
     }
 
     private func step(at date: Date?, in steps: [Date]) -> Date? {

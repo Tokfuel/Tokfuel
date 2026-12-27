@@ -119,6 +119,28 @@ struct UsageStoreTests {
         #expect(store.accounts.map(\.id) == ["codex", "claude", "pi"])
     }
 
+    @Test func しばらく使っていないアカウントは畳みまた使えば戻す() async {
+        let store = await loadedStore([
+            StubSource(.claude, reading: SourceReading(entries: [entry(.claude, 1)])),
+            StubSource(.codex, reading: SourceReading(entries: [entry(.codex, daysAgo: 40, 1)])),
+            StubSource(.pi, reading: SourceReading(problem: .unreadable)),
+            StubSource(.grok, reading: SourceReading(limits: limits(10)))
+        ])
+        // 取れていないものや、残りが新しいものは「使っていない」とは言えない。
+        #expect(store.idleAccounts.map(\.id) == ["codex"])
+        #expect(store.menuBarItems.map(\.account.id) == ["claude", "pi", "grok"])
+        store.range = .quarter
+        #expect(store.activeAccounts.map(\.id) == ["claude", "codex", "pi", "grok"])
+    }
+
+    @Test func 利用の無いアカウントに絞ったことが分かる() async {
+        let store = await loadedStore([StubSource(.claude, reading: SourceReading(entries: [entry(.claude, 1)])),
+                                       StubSource(.codex, reading: SourceReading(limits: limits(10)))])
+        #expect(store.hasUsage)
+        store.focusedAccount = "codex"
+        #expect(!store.hasUsage)
+    }
+
     @Test func メニューバーは先に尽きる枠を出す() async {
         let settings = makeSettings()
         let store = await loadedStore([
@@ -325,7 +347,7 @@ struct TextFormatTests {
     }
 
     @Test func ごく小さい割合を0パーセントと書かない() {
-        #expect(UsageText.percent(0.004) == "1% 未満")
+        #expect(UsageText.percent(0.004) == "<1%")
         #expect(UsageText.percent(0) == "0%")
         #expect(UsageText.percent(0.256) == "26%")
     }
@@ -335,6 +357,16 @@ struct TextFormatTests {
         #expect(UsageText.duration(2 * 3_600 + 10 * 60) == "2時間10分")
         #expect(UsageText.duration(3 * 86_400 + 8 * 3_600 + 60) == "3日8時間")
         #expect(UsageText.duration(3_600) == "1時間")
+    }
+
+    @Test func どれくらい前かは大きい単位だけ() {
+        #expect(UsageText.age(93 * 86_400 + 5 * 3_600) == "93日")
+        #expect(UsageText.age(40 * 60) == "40分")
+    }
+
+    @Test func フィードバックの宛先に載せるのは版だけ() {
+        let url = Feedback.url(version: "1.2.3", system: .init(majorVersion: 26, minorVersion: 1, patchVersion: 0))
+        #expect(url?.query(percentEncoded: false) == "template=feedback.yml&environment=Tokfuel 1.2.3 / macOS 26.1.0")
     }
 
     @Test func 端数のある目盛りは丸めない() {

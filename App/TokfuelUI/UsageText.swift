@@ -9,7 +9,7 @@ enum UsageText {
     }
 
     static func percent(_ share: Double) -> String {
-        share > 0 && share < 0.01 ? "1% 未満" : "\(Int((share * 100).rounded()))%"
+        share > 0 && share < 0.01 ? "<1%" : "\(Int((share * 100).rounded()))%"
     }
 
     /// 大きいほうから 2 つの単位まで。「2日」だけでは 1 日ぶんの差が見えず、分まで書くと長い。
@@ -19,6 +19,12 @@ enum UsageText {
         if days > 0 { return hours > 0 ? "\(days)日\(hours)時間" : "\(days)日" }
         if hours > 0 { return rest > 0 ? "\(hours)時間\(rest)分" : "\(hours)時間" }
         return "\(rest)分"
+    }
+
+    /// 「どれくらい前か」は桁が分かれば足りる。
+    static func age(_ seconds: TimeInterval) -> String {
+        let minutes = max(Int(seconds / 60), 1)
+        return minutes >= 1_440 ? "\(minutes / 1_440)日" : minutes >= 60 ? "\(minutes / 60)時間" : "\(minutes)分"
     }
 
     static func axis(_ amount: Double, metric: UsageMetric, currency: DisplayCurrency, rate: Double) -> String {

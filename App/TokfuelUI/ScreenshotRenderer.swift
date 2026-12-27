@@ -158,6 +158,9 @@ public enum ScreenshotRenderer {
                 entries: problem == nil ? entries["cursor"] ?? [] : [], problem: problem,
                 lastSuccess: problem == nil ? now : nil,
                 limits: problem == nil ? limits([("月", 41, 400, 31)]) : nil)))
+            sources.append(FixtureSource(account: UsageAccount(agent: .opencode), reading: SourceReading(entries: [
+                UsageEntry(timestamp: now.addingTimeInterval(-93 * 86_400), agent: .opencode, model: "gpt-5.6-sol",
+                           reportedCost: 1)])))
         }
         let store = UsageStore(settings: settings, defaults: defaults, sources: sources, now: { now })
         store.refresh()

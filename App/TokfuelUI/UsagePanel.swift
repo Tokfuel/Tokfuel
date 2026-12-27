@@ -86,6 +86,7 @@ public struct UsagePanel: View {
                 Button("CSV として書き出す…", action: actions.exportCSV)
                 Divider()
                 Button("設定…") { actions.openSettings(nil) }
+                Button("フィードバックを送る…") { Feedback.open() }
                 Button("Tokfuel について", action: actions.showAbout)
                 Divider()
                 Button("Tokfuel を終了") { NSApp.terminate(nil) }
@@ -103,17 +104,18 @@ public struct UsagePanel: View {
     private var content: some View {
         summary
         VStack(spacing: 8) {
-            ForEach(store.accounts) { AccountCard(store: store, account: $0) }
+            ForEach(store.activeAccounts) { AccountCard(store: store, account: $0) }
+            ForEach(store.idleAccounts) { IdleAccountRow(store: store, account: $0) }
         }
         if settings.isShown(.caps) { caps }
-        if store.total.tokens > 0 || store.total.cost > 0 {
+        if store.hasUsage {
             if settings.isShown(.chart) {
                 section("推移") { UsageChart(store: store) }
             }
             if settings.isShown(.models) { breakdown(.model) }
             if settings.isShown(.projects) { breakdown(.project) }
         } else {
-            Text("この期間の利用はありません。")
+            Text(focusedName.map { "この期間に \($0) の利用はありません。" } ?? "この期間の利用はありません。")
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
@@ -169,10 +171,12 @@ public struct UsagePanel: View {
         }
     }
 
+    private var focusedName: String? {
+        store.focusedAccount.flatMap { id in store.accounts.first { $0.id == id } }.map(settings.name)
+    }
+
     private func breakdown(_ grouping: UsageLedger.Grouping) -> some View {
-        let focused = store.focusedAccount
-            .flatMap { id in store.accounts.first { $0.id == id } }.map { "（\(settings.name(of: $0))）" }
-        return section(grouping.label + "別" + (focused ?? "")) {
+        section(grouping.label + "別" + (focusedName.map { "（\($0)）" } ?? "")) {
             BreakdownRows(store: store, rows: store.rows(by: grouping))
         }
     }
@@ -254,7 +258,7 @@ private struct BreakdownRows: View {
                         Text(UsageText.amount(row.amount, store.metric))
                         Text(UsageText.percent(row.share))
                             .foregroundStyle(.secondary)
-                            .frame(width: 56, alignment: .trailing)
+                            .frame(width: 40, alignment: .trailing)
                     }
                     .font(.callout)
                     .monospacedDigit()

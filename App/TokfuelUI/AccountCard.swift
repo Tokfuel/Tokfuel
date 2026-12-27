@@ -83,11 +83,36 @@ struct AccountCard: View {
             }
             // 残りはエージェントが動いている間しか更新されない。古い値を今の値のように見せない。
             if age > 30 * 60 {
-                Text("上限は \(UsageText.duration(age))前の値です。\(account.agent.shortName) を使うと更新されます。")
+                Text("上限は \(UsageText.age(age))前の値です。\(account.agent.shortName) を使うと更新されます。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+struct IdleAccountRow: View {
+    @ObservedObject var store: UsageStore
+    let account: UsageAccount
+
+    private var text: String {
+        guard let date = store.ledger.lastUse(of: account.id) else { return "まだ使っていません" }
+        return "\(UsageText.age(store.now().timeIntervalSince(date)))使っていません"
+    }
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: account.agent.symbolName)
+                .frame(width: 16)
+                .accessibilityHidden(true)
+            Text(store.settings.name(of: account))
+            Spacer()
+            Text(text)
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 12)
+        .accessibilityElement(children: .combine)
     }
 }
 

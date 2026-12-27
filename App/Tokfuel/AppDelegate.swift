@@ -214,6 +214,8 @@ extension AppDelegate: MainMenuActions, NSMenuItemValidation {
     @objc func exportCSV(_ sender: Any?) { CSVExport.run(store: store) }
     @objc func reload(_ sender: Any?) { store.refresh(isUserInitiated: true) }
 
+    @objc func sendFeedback(_ sender: Any?) { Feedback.open() }
+
     @objc func openHelp(_ sender: Any?) {
         URL(string: "https://tokfuel.github.io/Tokfuel/ja/docs/usage").map { _ = NSWorkspace.shared.open($0) }
     }

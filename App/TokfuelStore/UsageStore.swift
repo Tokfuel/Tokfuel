@@ -61,6 +61,27 @@ public final class UsageStore: ObservableObject {
         }.map(\.element)
     }
 
+    private static let idleDays = 30
+
+    /// しばらく使っていないアカウント。昔の「残り 100%」が、今使っているものと同じ大きさで並ぶのを防ぐ。
+    /// サインイン切れなどで取れていないものは、直せるように残す。
+    public func isIdle(_ account: UsageAccount) -> Bool {
+        guard hasLoaded, problem(of: account) == nil else { return false }
+        let since = now().addingTimeInterval(-Double(Self.idleDays) * 86_400)
+        return max(ledger.lastUse(of: account.id) ?? .distantPast,
+                   limits(of: account)?.checkedAt ?? .distantPast) < since
+    }
+
+    /// カードで見せるもの。使っていなくても、見ている期間に利用があれば含める。
+    public var activeAccounts: [UsageAccount] {
+        accounts.filter { !isIdle($0) || amount(of: $0).tokens > 0 }
+    }
+
+    public var idleAccounts: [UsageAccount] {
+        let active = Set(activeAccounts)
+        return accounts.filter { !active.contains($0) }
+    }
+
     @discardableResult
     public func refresh(isUserInitiated: Bool = false) -> Task<Void, Never> {
         generation += 1
@@ -125,6 +146,11 @@ public final class UsageStore: ObservableObject {
     private var filter: UsageFilter { UsageFilter(accounts: focusedAccount.map { [$0] } ?? []) }
 
     public var total: UsageLedger.Amount { ledger.total(in: interval) }
+
+    public var hasUsage: Bool {
+        let shown = ledger.total(in: interval, filter)
+        return shown.tokens > 0 || shown.cost > 0
+    }
 
     public func amount(of account: UsageAccount) -> UsageLedger.Amount {
         ledger.total(in: interval, UsageFilter(accounts: [account.id]))
@@ -191,7 +217,7 @@ public final class UsageStore: ObservableObject {
 
     public var menuBarItems: [MenuBarItem] {
         guard settings.menuBarValue != .none else { return [] }
-        let shown = accounts.filter(settings.isInMenuBar)
+        let shown = accounts.filter { settings.isInMenuBar($0) && !isIdle($0) }
         return shown.map { account in
             var item = menuBarItem(for: account)
             if shown.filter({ $0.agent == account.agent }).count > 1 { item.mark = mark(of: account) }

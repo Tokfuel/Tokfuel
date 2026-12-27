@@ -59,6 +59,8 @@ public struct UsageLedger: Sendable {
 
     public var isEmpty: Bool { slots.isEmpty }
 
+    public func lastUse(of account: String) -> Date? { slots.last { $0.slot.account == account }?.slot.hour }
+
     private func slots(
         in interval: DateInterval, _ filter: UsageFilter
     ) -> some Sequence<(slot: Slot, amount: Amount)> {
@@ -116,6 +118,8 @@ public struct UsageLedger: Sendable {
         let names = Dictionary(grouping: keys) { ($0 as NSString).lastPathComponent }
         return Dictionary(uniqueKeysWithValues: keys.map { key in
             guard !key.isEmpty else { return (key, "プロジェクト不明") }
+            // ユーザー名のフォルダ名だけでは、そういうプロジェクトがあるように見える。
+            guard key != NSHomeDirectory() else { return (key, "ホームフォルダ") }
             let name = (key as NSString).lastPathComponent
             guard (names[name]?.count ?? 0) > 1 else { return (key, name) }
             let parent = ((key as NSString).deletingLastPathComponent as NSString).lastPathComponent

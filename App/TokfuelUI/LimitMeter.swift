@@ -22,6 +22,7 @@ struct LimitMeter: View {
                         .offset(x: min(max(width * pace - 1, 0), width - 2))
                 }
             }
+            .frame(height: 14)
         }
         .frame(height: 14)
     }

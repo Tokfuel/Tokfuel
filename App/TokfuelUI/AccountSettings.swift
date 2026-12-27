@@ -25,7 +25,7 @@ struct AccountSettings: View {
                     Text("使用履歴が見つかりません").foregroundStyle(.secondary)
                 }
             }
-            SettingsNote("ドラッグで並べ替えられます。チェックを外したアカウントは読み込みません。~/.claude-work や ~/.codex-work のように分けたフォルダは、自動で別のアカウントになります。")
+            SettingsNote("ドラッグで並べ替えられます。チェックを外したアカウントは読み込みません。30日以上使っていないものは、また使うまでメニューバーに出しません。~/.claude-work や ~/.codex-work のように分けたフォルダは、自動で別のアカウントになります。")
             ForEach(settings.extraFolders.keys.sorted(), id: \.self) { path in
                 HStack {
                     Image(systemName: "folder").foregroundStyle(.secondary)
@@ -81,7 +81,8 @@ private struct AccountSettingsRow: View {
                     .focused($isEditing)
                     .onSubmit(commit)
                     .onChange(of: isEditing) { _, isEditing in if !isEditing { commit() } }
-                Text(account.agent.displayName + (store.plan(of: account).map { "・\($0)" } ?? ""))
+                Text(account.agent.displayName + (store.plan(of: account).map { "・\($0)" } ?? "")
+                    + (store.isIdle(account) ? "・30日以上使っていません" : ""))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

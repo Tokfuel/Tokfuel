@@ -9,6 +9,7 @@ public protocol MainMenuActions {
     func exportCSV(_ sender: Any?)
     func reload(_ sender: Any?)
     func openHelp(_ sender: Any?)
+    func sendFeedback(_ sender: Any?)
 }
 
 @MainActor
@@ -68,7 +69,10 @@ public enum MainMenu {
             system("しまう", #selector(NSWindow.performMiniaturize), "m"),
             system("拡大／縮小", #selector(NSWindow.performZoom))
         ])
-        NSApp.helpMenu = add("ヘルプ", [own("Tokfuel ヘルプ", #selector(MainMenuActions.openHelp), "?")])
+        NSApp.helpMenu = add("ヘルプ", [
+            own("Tokfuel ヘルプ", #selector(MainMenuActions.openHelp), "?"),
+            own("フィードバックを送る…", #selector(MainMenuActions.sendFeedback))
+        ])
         return main
     }
 
