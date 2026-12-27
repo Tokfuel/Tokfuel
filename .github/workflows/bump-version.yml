@@ -1,14 +1,20 @@
 name: Bump version
 
-# Actions の「Run workflow」から platform と bump を選ぶ（または custom で v なし指定）と、
-# 版正本（macOS は Info.plist）を上げた PR を main 向けに開く。
-# タグ打ちや GitHub Release は行わない。マージ後に release.yml が出荷する。
+# 版正本（macOS は Info.plist）を上げた PR を main 向けに開く。起動は次の 2 通り:
+# - Actions の「Run workflow」。platform と bump を選ぶ（または custom で v なし指定）
+# - 毎朝の定期実行。前回のリリースからアプリが変わっていれば patch を上げる（#119）
+#
+# タグ打ちや GitHub Release は行わない。PR を人がマージすると release.yml が出荷する。
+# 定期実行でも自動マージはしない。main は承認を必須にしていて、GITHUB_TOKEN でのマージは
+# release.yml も起動しないため、出荷するかどうかは最後に人が決める。
 #
 # いま有効な platform は macos のみ。windows などを足すときは:
 #   1. この inputs.platform.options に追加する
 #   2. Scripts/resolve-release-version.sh の known_platform / version_file_for / tag_for を解放する
 #   3. release.yml にその platform 用ジョブを足す
 on:
+  schedule:
+    - cron: "0 20 * * *" # JST 毎朝 5:00
   workflow_dispatch:
     inputs:
       platform:
@@ -45,16 +51,40 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Decide whether a scheduled bump is due
+        id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          skip() { echo "$1; skipping"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          [ "$EVENT" = "schedule" ] || exit 0
+
+          APP_PATHS=(App Package.swift Package.resolved)
+          LAST_TAG="$(git tag -l 'v*' --sort=-v:refname | head -1)"
+          [ -n "$LAST_TAG" ] || skip "no release tag yet"
+          git diff --quiet "$LAST_TAG" -- "${APP_PATHS[@]}" && skip "no app changes since $LAST_TAG"
+
+          BUMPS="$(gh pr list --state all --base main --limit 100 --json headRefName,state,closedAt \
+            --jq '[.[] | select(.headRefName | startswith("claude/bump-macos-"))]')"
+          [ "$(jq '[.[] | select(.state == "OPEN")] | length' <<<"$BUMPS")" = "0" ] \
+            || skip "a bump PR is already open"
+          # 人が閉じた（＝見送った）あと、アプリに新しい変更が無ければ、同じ PR を毎朝開き直さない。
+          CLOSED_AT="$(jq -r '[.[] | select(.state == "CLOSED") | .closedAt] | max // ""' <<<"$BUMPS")"
+          CHANGED_AT="$(TZ=UTC git log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd -- "${APP_PATHS[@]}")"
+          [[ -z "$CLOSED_AT" || "$CHANGED_AT" > "$CLOSED_AT" ]] || skip "the last bump PR was declined"
+
       - name: Resolve next version
         id: version
-        run: |
-          git fetch --tags --force
-          bash Scripts/resolve-release-version.sh \
-            "${{ inputs.platform }}" \
-            "${{ inputs.bump }}" \
-            "${{ inputs.version }}"
+        if: steps.due.outputs.skip != 'true'
+        env:
+          PLATFORM: ${{ inputs.platform || 'macos' }}
+          BUMP: ${{ inputs.bump || 'patch' }}
+          REQUESTED: ${{ inputs.version }}
+        run: bash Scripts/resolve-release-version.sh "$PLATFORM" "$BUMP" "$REQUESTED"
 
       - name: Update version files
+        if: steps.due.outputs.skip != 'true'
         env:
           PLATFORM: ${{ steps.version.outputs.platform }}
           NEXT: ${{ steps.version.outputs.version }}
@@ -80,6 +110,7 @@ jobs:
           fi
 
       - name: Create pull request
+        if: steps.due.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PLATFORM: ${{ steps.version.outputs.platform }}
@@ -87,7 +118,7 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
           CURRENT: ${{ steps.version.outputs.current }}
           VERSION_FILE: ${{ steps.version.outputs.version_file }}
-          BUMP: ${{ inputs.bump }}
+          BUMP: ${{ inputs.bump || 'patch' }}
         run: |
           BRANCH="claude/bump-${PLATFORM}-${NEXT}"
           git config user.name "github-actions[bot]"

@@ -16,13 +16,22 @@ UI や配布に触れた変更では、必要に応じて `bash Scripts/build.sh
 
 | Workflow | トリガー | 内容 |
 |---|---|---|
-| [ci.yml](../../.github/workflows/ci.yml) | `App/**` 等の変更 | macOS 上で `swift test` |
+| [ci.yml](../../.github/workflows/ci.yml) | `App/**` 等の変更 | macOS 上で `swift test`。配布物を組み立て、起動するところまで確かめる |
 | [site-ci.yml](../../.github/workflows/site-ci.yml) | `Site/**` の変更 | Site のビルド |
 | [ui-preview.yml](../../.github/workflows/ui-preview.yml) | ラベル `ui-preview 📸` | メニュー、使用状況、設定などの画像プレビュー |
-| [release.yml](../../.github/workflows/release.yml) | `versions/macos` 等 | 配布ビルド・公証・GitHub Release |
-| [daily-release.yml](../../.github/workflows/daily-release.yml) | スケジュール | Sources 変更日の patch リリース PR |
+| [bump-version.yml](../../.github/workflows/bump-version.yml) | 毎朝 5:00 / 手動 | 版を上げる PR を開く（定期実行は、前回のリリースからアプリが変わった日だけ） |
+| [release.yml](../../.github/workflows/release.yml) | `Info.plist` が main で変わったとき | 配布ビルド・起動確認・公証・GitHub Release |
 
 `ci.yml` は path filter 付きのため、docs / Site だけの PR では Unit Test ジョブが走らない（未起動は Expected）。
+
+## リリース
+
+1. `bump-version.yml` が版を上げる PR を開く。minor / major は Actions から手動で選ぶ
+2. 出荷してよければ PR をマージする。見送るなら閉じる（次にアプリが変わるまで開き直さない）
+3. `release.yml` がテスト、組み立て、起動確認、公証を通してから、タグと GitHub Release を作る
+
+自動マージはしない。main は承認を必須にしていて、`GITHUB_TOKEN` でのマージは `release.yml` も起動しない。
+途中で失敗した版はタグが付かないので、直してからジョブを再実行すればよい。
 
 ## UI 変更の追加要件
 

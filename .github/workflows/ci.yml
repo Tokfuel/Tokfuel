@@ -1,6 +1,6 @@
 name: CI
 
-# アプリ本体を触った PR・push だけでユニットテストを回す。
+# アプリ本体か配布スクリプトを触った PR・push だけで、ユニットテストと配布物の組み立てを確かめる。
 # 必須ステータスには載せない（パス不一致で未起動だと Expected のまま止まるため）。
 on:
   push:
@@ -9,12 +9,16 @@ on:
       - "App/**"
       - "Package.swift"
       - "Package.resolved"
+      - "Scripts/**"
+      - "Info.plist"
       - ".github/workflows/ci.yml"
   pull_request:
     paths:
       - "App/**"
       - "Package.swift"
       - "Package.resolved"
+      - "Scripts/**"
+      - "Info.plist"
       - ".github/workflows/ci.yml"
 
 concurrency:
@@ -35,3 +39,26 @@ jobs:
 
       - name: Unit Test
         run: swift test
+
+  # 配布物の組み立てはテストでは壊れたことに気づけず、リリース当日に初めて失敗していた。
+  # 本番と同じスクリプトで DMG まで作り、できたアプリが起動して履歴を読むところまで見る。
+  package:
+    name: Package & launch
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the distributable (not published)
+        env:
+          TOKFUEL_DRY_RUN: "1"
+        run: bash Scripts/release.sh 0.0.0
+
+      - name: Smoke test the packaged app
+        run: bash Scripts/smoke-test.sh dist/Tokfuel.app "$RUNNER_TEMP/smoke"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-test
+          path: ${{ runner.temp }}/smoke
+          if-no-files-found: ignore
