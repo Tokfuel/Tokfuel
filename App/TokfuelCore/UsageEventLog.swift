@@ -11,8 +11,8 @@ public enum AppSupport {
 
 public enum UsageEvent: String {
     case appLaunch = "app_launch"
-    case popoverOpen = "popover_open"
-    case tabOpen = "tab_open"
+    case menuOpen = "menu_open"
+    case windowOpen = "window_open"
     case periodChange = "period_change"
     case settingsOpen = "settings_open"
     case settingChange = "setting_change"

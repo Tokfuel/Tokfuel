@@ -2,9 +2,7 @@ import Foundation
 import Testing
 @testable import TokfuelCore
 @testable import TokfuelSettings
-@testable import TokfuelClaude
 @testable import TokfuelCursor
-@testable import TokfuelCodex
 @testable import TokfuelBudget
 @testable import TokfuelAnalytics
 @testable import TokfuelStore
@@ -21,26 +19,26 @@ struct RemoteDiagnosticsPolicyTests {
     @Test("許可リスト外のイベントは落とす")
     func rejectsUnknownEvents() {
         #expect(RemoteDiagnosticsPolicy.sanitizedParameters(
-            event: "cost_viewed", meta: ["tab": "cost"]) == nil)
+            event: "cost_viewed", meta: ["kind": "cost"]) == nil)
     }
 
     @Test("meta は許可キーだけ残す")
     func filtersMetaKeys() {
         let params = RemoteDiagnosticsPolicy.sanitizedParameters(
-            event: "tab_open",
+            event: "menu_open",
             meta: [
-                "tab": "cost",
+                "kind": "cost",
                 "path": "/Users/secret/project",
                 "amount": "12.3",
             ])
-        #expect(params == ["tab": "cost"])
+        #expect(params == ["kind": "cost"])
     }
 
     @Test("パスっぽい値は落とす")
     func rejectsPathLikeValues() {
         let params = RemoteDiagnosticsPolicy.sanitizedParameters(
             event: "setting_change",
-            meta: ["key": "claudeDirectory", "tab": "a/b"])
+            meta: ["key": "claudeDirectory", "kind": "a/b"])
         #expect(params == ["key": "claudeDirectory"])
     }
 

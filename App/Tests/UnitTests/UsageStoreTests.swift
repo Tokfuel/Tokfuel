@@ -2,379 +2,262 @@ import Foundation
 import Testing
 @testable import TokfuelCore
 @testable import TokfuelSettings
-@testable import TokfuelClaude
-@testable import TokfuelCursor
-@testable import TokfuelCodex
-@testable import TokfuelBudget
-@testable import TokfuelAnalytics
 @testable import TokfuelStore
 @testable import TokfuelUI
-@testable import Tokfuel
 
-private func daily(_ pairs: [String: Double]) -> [String: RetokReport.DailyCost] {
-    pairs.mapValues { RetokReport.DailyCost(cost: $0, output: 0) }
+private struct StubSource: UsageSource {
+    let agent: Agent
+    var reading = SourceReading()
+    var isAvailable = true
+    var watchedPaths: [String] = []
+    var onLoad: @Sendable () -> Void = {}
+
+    func load(isUserInitiated: Bool) async -> SourceReading {
+        onLoad()
+        return reading
+    }
+}
+
+private let now = Calendar.current.date(from: DateComponents(year: 2026, month: 7, day: 16, hour: 15))!
+
+private func entry(_ agent: Agent, daysAgo: Int = 0, _ cost: Double, project: String = "/p/a") -> UsageEntry {
+    UsageEntry(timestamp: Calendar.current.date(byAdding: .day, value: -daysAgo, to: now)!,
+               agent: agent, project: project, model: "m", reportedCost: cost)
 }
 
 @MainActor
-struct UsageStoreTodayCostTests {
-    private static func dateString(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: date)
-    }
-
-    private func report(daily costs: [String: Double]) -> RetokReport {
-        RetokReport(
-            periodDays: 30, filesScanned: 0, totals: .init(), cacheHitRate: 0,
-            perModel: [:], daily: daily(costs), topSessions: [])
-    }
-
-    @Test func レポート未取得でもゼロとして数える() {
-        let store = UsageStore()
-        #expect(store.todayCost == 0)
-        #expect(store.budgetSpend == 0)
-    }
-
-    @Test func 使っていない日はゼロ() {
-        let store = UsageStore()
-        store.report = report(daily: ["2020-01-01": 1.23])   // 今日の行は無い
-        #expect(store.todayCost == 0)
-    }
-
-    @Test func 今日の行があればその値を返す() {
-        let store = UsageStore()
-        store.report = report(daily: [Self.dateString(Date()): 4.56])
-        #expect(store.todayCost == 4.56)
-    }
-
-    @Test func 二次ソースの今日ぶんはtodayCostに加算される() {
-        let store = UsageStore()
-        let today = Self.dateString(Date())
-        store.report = report(daily: [today: 4.56])
-        store.driverDailyByID = ["cursor": [today: 1.44]]
-        #expect(store.todayCost == 6.0)
-    }
-
-    @Test func 二次ソースは日付が一致しなければ加算されない() {
-        let store = UsageStore()
-        store.report = report(daily: [Self.dateString(Date()): 4.56])
-        store.driverDailyByID = ["cursor": ["2020-01-01": 100]]
-        #expect(store.todayCost == 4.56)
-    }
-
-    @Test func 複数の二次ソースは合算される() {
-        let store = UsageStore()
-        let today = Self.dateString(Date())
-        store.driverDailyByID = ["cursor": [today: 1.0], "codex": [today: 2.0]]
-        #expect(store.todayCost == 3.0)
-    }
-
-    /// 追従モードの入力。表示モードで合成する前の生の値をソース別に返す。
-    @Test func todayCostBySourceはソース別の今日の額を返す() {
-        let store = UsageStore()
-        let today = Self.dateString(Date())
-        store.report = report(daily: [today: 4.5, "2020-01-01": 99])
-        store.driverDailyByID = ["cursor": [today: 1.5], "codex": ["2020-01-01": 9]]
-        let costs = store.todayCostBySource
-        #expect(costs["claude"] == 4.5)
-        #expect(costs["cursor"] == 1.5)
-        // 今日ぶんが無いソースは 0。キーごと落とすと、次の集計で「新しいソース」と誤認される。
-        #expect(costs["codex"] == 0)
-    }
-
-    /// 劣化中の 0 は「使っていない」ではなく「取れなかった」。
-    @Test func todayCostBySourceは劣化したソースを外す() {
-        let store = UsageStore()
-        let today = Self.dateString(Date())
-        store.report = report(daily: [today: 4.5])
-        store.applyDriverSnapshots([
-            "cursor": CostSnapshot(daily: [:], byModel: [:],
-                                   health: .degraded(.remoteUnavailable))
-        ])
-        let costs = store.todayCostBySource
-        #expect(costs["claude"] == 4.5)
-        #expect(costs["cursor"] == nil)
-
-        store.applyDriverSnapshots(["cursor": CostSnapshot(daily: [today: 1.5], byModel: [:])])
-        #expect(store.todayCostBySource["cursor"] == 1.5)
-    }
-
-    @Test func 新しいスナップショットが空なら古いモデル内訳を消す() {
-        let store = UsageStore()
-        store.driverDailyByID = ["cursor": ["2026-07-30": 2]]
-        store.driverModelByID = ["cursor": ["stale-model": 2]]
-
-        store.applyDriverSnapshots([
-            "cursor": CostSnapshot(daily: ["2026-07-30": 1], byModel: [:])
-        ])
-
-        #expect(store.driverDailyByID["cursor"] == ["2026-07-30": 1])
-        #expect(store.driverModelByID["cursor"]?.isEmpty == true)
-    }
-}
-
-/// driverDailyByID が黙って空辞書を返していたため、API 停止日に劣化が伝わらなかった回帰を防ぐ。
-@MainActor
-struct UsageStoreDegradedSourceTests {
-    @Test func 劣化したソースは表示名と説明を返す() {
-        let store = UsageStoreTestFixtures.store(costDrivers: [CursorCostDriver()])
-        store.applyDriverSnapshots([
-            "cursor": CostSnapshot(daily: [:], byModel: [:],
-                                   health: .degraded(.remoteUnavailable))
-        ])
-
-        let warnings = store.degradedSourceWarnings
-        #expect(warnings.count == 1)
-        #expect(warnings.first?.name == "Cursor")
-        #expect(warnings.first?.message == CostSnapshot.Degradation.remoteUnavailable.message)
-        // 到達不能はサインインでは直らないので、ボタンを出さない。
-        #expect(warnings.first?.signInBundleID == nil)
-    }
-
-    @Test func 認証拒否ならサインイン先を添える() {
-        let store = UsageStoreTestFixtures.store(costDrivers: [CursorCostDriver()])
-        store.applyDriverSnapshots([
-            "cursor": CostSnapshot(daily: [:], byModel: [:],
-                                   health: .degraded(.credentialsRejected))
-        ])
-
-        let warning = store.degradedSourceWarnings.first
-        #expect(warning?.signInBundleID == CursorCostDriver().signInBundleID)
-        #expect(warning?.signInBundleID != nil)
-    }
-
-    @Test func 未サインインもサインイン先を添える() {
-        let store = UsageStoreTestFixtures.store(costDrivers: [CursorCostDriver()])
-        store.applyDriverSnapshots([
-            "cursor": CostSnapshot(daily: [:], byModel: [:], health: .degraded(.signedOut))
-        ])
-        #expect(store.degradedSourceWarnings.first?.signInBundleID != nil)
-    }
-
-    @Test func 認証を持たないソースにはボタンを出さない() {
-        let store = UsageStore(costDrivers: [CodexCostDriver()])
-        store.applyDriverSnapshots([
-            CodexCostDriver().id: CostSnapshot(daily: [:], byModel: [:],
-                                              health: .degraded(.credentialsRejected))
-        ])
-        #expect(store.degradedSourceWarnings.first?.signInBundleID == nil)
-    }
-
-    @Test func 取得できたソースは注意書きを出さない() {
-        let store = UsageStoreTestFixtures.store(costDrivers: [CursorCostDriver()])
-        store.applyDriverSnapshots([
-            "cursor": CostSnapshot(daily: [:], byModel: [:])
-        ])
-        #expect(store.degradedSourceWarnings.isEmpty)
-    }
-
-    @Test func Claudeのみのモードでは出さない() {
-        let settings = AppSettings(defaults: UserDefaults(suiteName: "degraded-\(UUID())")!)
-        settings.register([.claude])
-        let store = UsageStoreTestFixtures.store(settings: settings, costDrivers: [CursorCostDriver()])
-        store.applyDriverSnapshots([
-            "cursor": CostSnapshot(daily: [:], byModel: [:],
-                                   health: .degraded(.remoteUnavailable))
-        ])
-        #expect(store.degradedSourceWarnings.isEmpty)
-    }
-
-    @Test func Cursorのみのモードで劣化したら金額を出さない() {
-        let settings = AppSettings(defaults: UserDefaults(suiteName: "unavailable-\(UUID())")!)
-        settings.register([.cursor])
-        let store = UsageStoreTestFixtures.store(settings: settings, costDrivers: [CursorCostDriver()])
-        store.applyDriverSnapshots([
-            "cursor": CostSnapshot(daily: [:], byModel: [:],
-                                   health: .degraded(.credentialsRejected))
-        ])
-        #expect(store.todayCostUnavailable)
-
-        store.applyDriverSnapshots(["cursor": CostSnapshot(daily: [:], byModel: [:])])
-        #expect(store.todayCostUnavailable == false)
-    }
-
-    @Test func 空のスナップショットは劣化状態も消す() {
-        let store = UsageStore()
-        store.driverHealthByID = ["cursor": .degraded(.signedOut)]
-        store.applyDriverSnapshots([:])
-        #expect(store.degradedSourceWarnings.isEmpty)
-    }
-}
-
-/// Claude と二次ソースの会話をコスト降順でマージする。
-@MainActor
-struct UsageStoreTopSessionTests {
-    private func report(_ sessions: [(String, String, Double)]) -> RetokReport {
-        RetokReport(
-            periodDays: 30, filesScanned: 0, totals: .init(), cacheHitRate: 0,
-            perModel: [:], daily: [:],
-            topSessions: sessions.map {
-                RetokReport.TopSession(session: $0.0, project: $0.1, cost: $0.2,
-                                       prompts: 1, maxContext: 1)
-            })
-    }
-
-    private func session(_ id: String, _ title: String, _ cost: Double) -> CostSnapshot.Session {
-        CostSnapshot.Session(id: id, title: title, cost: cost, messages: 1,
-                             lastUsed: "2026-07-30")
-    }
-
-    private func store(_ providers: Set<UsageProvider> = UsageProvider.legacyDefaults) -> UsageStore {
-        let settings = AppSettings(defaults: UserDefaults(suiteName: "top-sessions-\(UUID())")!)
-        settings.register(providers)
-        return UsageStoreTestFixtures.store(settings: settings)
-    }
-
-    @Test func コスト降順にマージして上限の件数だけ出す() {
-        let store = self.store()
-        let report = report([("s1", "claude-a", 18.0), ("s2", "claude-b", 4.0)])
-        store.driverSessionsByID = ["cursor": [session("c1", "cursor-a", 11.0),
-                                               session("c2", "cursor-b", 1.0)]]
-
-        let rows = store.topSessionRows(for: report, limit: 3)
-        #expect(rows.map(\.title) == ["claude-a", "cursor-a", "claude-b"])
-        #expect(rows.map(\.provider) == [.claude, .cursor, .claude])
-        #expect(rows.map(\.isEstimated) == [false, true, false])
-    }
-
-    @Test func claudeのみのモードではCursorの行を出さない() {
-        let report = report([("s1", "claude-a", 4.0)])
-        let sessions = ["cursor": [session("c1", "cursor-a", 11.0)]]
-
-        let claudeOnly = store([.claude])
-        claudeOnly.driverSessionsByID = sessions
-        #expect(claudeOnly.topSessionRows(for: report).map(\.title) == ["claude-a"])
-
-        let cursorOnly = store([.cursor])
-        cursorOnly.driverSessionsByID = sessions
-        #expect(cursorOnly.topSessionRows(for: report).map(\.title) == ["cursor-a"])
-    }
-
-    @Test func 二次ソースが空なら行は増えない() {
-        let store = self.store()
-        #expect(store.topSessionRows(for: report([("s1", "claude-a", 4.0)])).count == 1)
-    }
-
-    @Test func 両ソースとも空なら行が無くセクションは消える() {
-        #expect(store().topSessionRows(for: report([])).isEmpty)
-    }
-
-    @Test func ゼロ円のセッションは並べない() {
-        let store = self.store()
-        store.driverSessionsByID = ["cursor": [session("c1", "cursor-zero", 0)]]
-        #expect(store.topSessionRows(for: report([("s1", "claude-a", 4.0)])).map(\.title)
-                == ["claude-a"])
-    }
-
-    @Test func 同額でも並びが揺れない() {
-        let store = self.store()
-        let report = report([("s1", "claude-a", 5.0)])
-        store.driverSessionsByID = ["cursor": [session("c1", "cursor-a", 5.0)]]
-
-        let first = store.topSessionRows(for: report).map(\.id)
-        for _ in 0..<20 {
-            #expect(store.topSessionRows(for: report).map(\.id) == first)
-        }
-    }
-
-    @Test func 新しい取得結果で古い会話を置き換える() {
-        let store = UsageStore()
-        store.driverSessionsByID = ["cursor": [session("stale", "古い会話", 9)]]
-        store.applyDriverSessions([:])
-        #expect(store.driverSessionsByID.isEmpty)
-    }
+private func makeSettings(_ prepare: (UserDefaults) -> Void = { _ in }) -> AppSettings {
+    let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
+    prepare(defaults)
+    return AppSettings(defaults: defaults)
 }
 
 @MainActor
-struct UsageStoreDailyAverageTests {
-    @Test func 今日を除いた実績日の平均を返す() {
-        let costs = daily(["2026-07-01": 2, "2026-07-02": 4, "2026-07-30": 100])
-        #expect(UsageStore.dailyAverage(in: costs, since: "2026-06-30",
-                                       before: "2026-07-30") == 3)
-    }
-
-    @Test func 期間の外は数えない() {
-        let costs = daily(["2026-06-01": 100, "2026-07-01": 2, "2026-07-02": 4])
-        #expect(UsageStore.dailyAverage(in: costs, since: "2026-06-30",
-                                       before: "2026-07-30") == 3)
-    }
-
-    @Test func 記録の無い日は頭数に入れない() {
-        let costs = daily(["2026-07-01": 3, "2026-07-02": 3, "2026-07-03": 3])
-        #expect(UsageStore.dailyAverage(in: costs, since: "2026-06-30",
-                                       before: "2026-07-30") == 3)
-    }
-
-    @Test func 実績がなければゼロ() {
-        #expect(UsageStore.dailyAverage(in: [:], since: "2026-06-30", before: "2026-07-30") == 0)
-        #expect(UsageStore.dailyAverage(in: daily(["2026-07-01": 0]),
-                                       since: "2026-06-30", before: "2026-07-30") == 0)
-    }
-
-    @Test func 稼働日数は実績のある日だけを数える() {
-        let costs = daily(["2026-06-30": 5, "2026-07-01": 2, "2026-07-02": 0, "2026-07-03": 4])
-        #expect(UsageStore.activeDays(in: costs, since: "2026-07-01") == 2)
-        #expect(UsageStore.activeDays(in: costs, since: "2026-06-30") == 3)
-        #expect(UsageStore.activeDays(in: [:], since: "2026-07-01") == 0)
-    }
-
-    @Test func 稼働日数は今日を含める() {
-        let costs = daily(["2026-07-29": 3, "2026-07-30": 3])
-        #expect(UsageStore.activeDays(in: costs, since: "2026-07-01") == 2)
-    }
+private func makeStore(_ sources: [StubSource], settings: AppSettings? = nil) -> UsageStore {
+    UsageStore(settings: settings ?? makeSettings(), defaults: UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!,
+               sources: sources, now: { now })
 }
 
 @MainActor
-struct DebugOverrideTests {
-    @Test func オフなら上書きしない() {
-        let debug = DebugSettings.shared
-        debug.isActive = false
-        #expect(debug.today == nil)
-        #expect(debug.month == nil)
+struct UsageStoreTests {
+    @Test func 全エージェントを合計する() async {
+        let store = makeStore([
+            StubSource(agent: .claude, reading: SourceReading(entries: [entry(.claude, 2), entry(.claude, daysAgo: 1, 9)])),
+            StubSource(agent: .codex, reading: SourceReading(entries: [entry(.codex, 3)]))
+        ])
+        await store.refresh().value
+        #expect(store.todayCost == 5)
+        #expect(store.monthCost == 14)
+        #expect(store.hasLoaded)
     }
 
-    @Test func 今日の未取得の再現はレポートと今日のコストだけに効く() {
-        let store = UsageStore()
-        store.report = RetokReport(
-            periodDays: 1, filesScanned: 0, totals: .init(), cacheHitRate: 0,
-            perModel: [:], daily: [:], topSessions: [])
-        let debug = DebugSettings.shared
-        debug.isActive = true
-        debug.todayCost = 9
-        debug.monthCost = 120
-        debug.simulatesMissingReport = true
-
-        #expect(store.report == nil)         // 推移・内訳は読み込み中表示に落ちる
-        #expect(store.todayCost == 0)        // 金額上書きより未取得の再現が優先される
-        #expect(store.budgetSpend == 120)    // 月側は別実行なので影響しない
-
-        debug.simulatesMissingReport = false
-        debug.isActive = false
+    @Test func 外したエージェントは読みに行かず見張りもしない() async {
+        let settings = makeSettings()
+        settings.setIncluded(false, for: .cursor)
+        let wasRead = Flag()
+        let store = makeStore([
+            StubSource(agent: .claude, reading: SourceReading(entries: [entry(.claude, 2)]), watchedPaths: ["/a"]),
+            StubSource(agent: .cursor, reading: SourceReading(entries: [entry(.cursor, 9)]), watchedPaths: ["/b"]) {
+                wasRead.set()
+            }
+        ], settings: settings)
+        await store.refresh().value
+        #expect(store.todayCost == 2)
+        #expect(!wasRead.value)
+        #expect(store.watchedPaths == ["/a"])
     }
 
-    @Test func 月だけ未取得の再現は今日を残す() {
-        let store = UsageStore()
-        let debug = DebugSettings.shared
-        debug.isActive = true
-        debug.todayCost = 9
-        debug.simulatesMissingMonth = true
+    @Test func 全滅したときだけ金額を不明にする() async {
+        let failed = StubSource(agent: .cursor, reading: SourceReading(problem: .signedOut))
+        let alone = makeStore([failed])
+        #expect(alone.isCostUnknown)
+        await alone.refresh().value
+        #expect(alone.isCostUnknown)
 
-        #expect(store.todayCost == 9)
-        #expect(store.budgetSpend == 0)
-
-        debug.simulatesMissingMonth = false
-        debug.isActive = false
+        let mixed = makeStore([failed, StubSource(agent: .claude)])
+        await mixed.refresh().value
+        #expect(!mixed.isCostUnknown)
+        #expect(mixed.problems == [.cursor: .signedOut])
     }
 
-    @Test func オンなら設定した金額を返す() {
-        let debug = DebugSettings.shared
-        debug.isActive = true
-        debug.todayCost = 1.5
-        debug.monthCost = 99
-        #expect(debug.today == 1.5)
-        #expect(debug.month == 99)
-        debug.isActive = false   // 共有インスタンスなので後続テストに漏らさない
+    @Test func 棒を選ぶとひとつ細かい期間に入る() async {
+        let store = makeStore([StubSource(agent: .claude, reading: SourceReading(entries: [entry(.claude, daysAgo: 2, 1)]))])
+        await store.refresh().value
+        store.selection = "/p/a"
+        let bar = store.bars.first { $0.cost > 0 }!
+        store.open(bar.interval)
+        #expect(store.period.unit == .day)
+        #expect(store.periodCost == 1)
+        #expect(store.selection == nil)
+        // 1 時間より細かい期間は無い。
+        store.open(store.bars[0].interval)
+        #expect(store.period.unit == .day)
+    }
+
+    @Test func まだ来ていない日には入れない() {
+        let store = makeStore([])
+        let future = store.period.bars.last!
+        store.open(future)
+        #expect(store.period.unit == .week)
+    }
+
+    @Test func メニューのプロジェクトから今日のその行を開く() async {
+        let store = makeStore([StubSource(agent: .claude, reading: SourceReading(
+            entries: [entry(.claude, 1, project: "/p/a"), entry(.claude, 3, project: "/p/b")]))])
+        await store.refresh().value
+        store.grouping = .model
+        #expect(store.topProjectsToday(limit: 1).map(\.title) == ["b"])
+        store.showToday(project: "/p/a")
+        #expect(store.period.unit == .day)
+        #expect(store.grouping == .project)
+        #expect(store.selection == "/p/a")
+    }
+
+    @Test func 記録より前には戻れない() async {
+        let store = makeStore([StubSource(agent: .claude, reading: SourceReading(entries: [entry(.claude, daysAgo: 8, 1)]))])
+        await store.refresh().value
+        #expect(store.canGoBack)
+        store.go(by: -1)
+        #expect(!store.canGoBack)
+        #expect(!store.isCurrentPeriod)
+        store.goToCurrent()
+        #expect(store.isCurrentPeriod)
+    }
+
+    @Test func アイコンは先に底をつく予算を示す() async {
+        let settings = makeSettings()
+        settings.dailyBudgetLimit = 10
+        settings.budgetLimit = 100
+        let store = makeStore([StubSource(agent: .claude, reading: SourceReading(entries: [entry(.claude, 9)]))],
+                              settings: settings)
+        await store.refresh().value
+        #expect(store.tightestBudget?.scope == .day)
+        #expect(store.tightestBudget?.level == .warning)
+        #expect(MenuBarImage.statusItem(for: store.tightestBudget).isTemplate == false)
+        #expect(MenuBarImage.statusItem(for: nil).isTemplate)
     }
 }
+
+private final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored = false
+    var value: Bool { lock.withLock { stored } }
+    func set() { lock.withLock { stored = true } }
+}
+
+@MainActor
+struct AppSettingsTests {
+    @Test func 新しいエージェントは設定しなくても数に入る() {
+        #expect(Agent.allCases.allSatisfy(makeSettings().isIncluded))
+    }
+
+    @Test(arguments: [("claudeOnly", Agent.claude), ("cursorOnly", .cursor), ("codexOnly", .codex)])
+    func 旧設定の単独表示を引き継ぐ(mode: String, agent: Agent) {
+        let settings = makeSettings { $0.set(mode, forKey: "costSourceMode") }
+        #expect(Agent.allCases.filter(settings.isIncluded) == [agent])
+    }
+
+    @Test func 旧メニューバー設定を引き継ぐ() {
+        #expect(makeSettings().menuBarValue == .today)
+        #expect(makeSettings { $0.set("month", forKey: "menuBarMetric") }.menuBarValue == .month)
+        #expect(makeSettings { $0.set("iconOnly", forKey: "menuBarRepresentation") }.menuBarValue == .none)
+    }
+
+    @Test func 初回起動は一度だけ() {
+        let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
+        #expect(AppSettings(defaults: defaults).isFirstLaunch)
+        #expect(!AppSettings(defaults: defaults).isFirstLaunch)
+    }
+
+    @Test func 外したエージェントを永続化する() {
+        let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
+        AppSettings(defaults: defaults).setIncluded(false, for: .pi)
+        #expect(AppSettings(defaults: defaults).excludedAgents == [.pi])
+    }
+
+    /// 円で決めた上限が、レートの更新だけで勝手に動かないこと。
+    @Test func 円の上限はレート更新後も変わらない() {
+        let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
+        defaults.set(150.0, forKey: Money.rateKey)
+        let settings = AppSettings(defaults: defaults)
+        settings.budgetLimit = 30
+        settings.displayCurrency = .jpy
+        #expect(settings.budgetLimit == 4500)
+        defaults.set(151.2, forKey: Money.rateKey)
+        #expect(settings.budgetLimit == 4500)
+        #expect(settings.budgetLimitUSD == 4500 / 151.2)
+    }
+
+    @Test func レート未取得なら上限を換算しない() {
+        let settings = makeSettings()
+        settings.budgetLimit = 30
+        settings.displayCurrency = .jpy
+        #expect(settings.budgetLimit == 30)
+    }
+
+    @Test func ドルで保存された旧上限を一度だけ円に直す() {
+        let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
+        defaults.set(DisplayCurrency.jpy.rawValue, forKey: Money.currencyKey)
+        defaults.set(150.0, forKey: Money.rateKey)
+        defaults.set(10.0, forKey: "budgetLimit")
+        #expect(AppSettings(defaults: defaults).budgetLimit == 1500)
+        #expect(AppSettings(defaults: defaults).budgetLimit == 1500)
+    }
+}
+
+struct CSVExportTests {
+    @Test func 明細を1行ずつ書き出し数式を無害にする() {
+        let day = LocalDay.date(from: "2026-07-16")!
+        let csv = CSVExport.csv([
+            .init(day: day, agent: .claude, project: "/p/a,b", model: "m", cost: 1.5, tokens: 10),
+            .init(day: day, agent: .codex, project: nil, model: "=cmd()", cost: nil, tokens: 2)
+        ])
+        #expect(csv == """
+        date,agent,project,model,cost_usd,tokens
+        2026-07-16,Claude Code,"/p/a,b",m,1.500000,10
+        2026-07-16,Codex,,'=cmd(),,2
+
+        """)
+    }
+}
+
+struct TextFormatTests {
+    @Test func 単位の境目で1000を出さない() {
+        #expect(TokenUsage.format(999) == "999")
+        #expect(TokenUsage.format(999_960) == "1.0M")
+        #expect(TokenUsage.format(2_300_000_000) == "2.3B")
+    }
+
+    @Test func ごく小さい割合を0パーセントと書かない() {
+        #expect(CostText.percent(0.004) == "1% 未満")
+        #expect(CostText.percent(0) == "0%")
+        #expect(CostText.percent(0.256) == "26%")
+    }
+
+    @Test func 端数のある目盛りは丸めない() {
+        #expect(UsageChart.axisLabel(0.5, currency: .usd, rate: 0) == "$0.50")
+        #expect(UsageChart.axisLabel(10, currency: .usd, rate: 0) == "$10")
+        #expect(UsageChart.axisLabel(500, currency: .jpy, rate: 150) == "¥500")
+    }
+}
+
+#if DEBUG
+@MainActor
+struct ScreenshotRendererTests {
+    @Test func 出力先が続かない指定は受け付けない() {
+        #expect(ScreenshotRenderer.output(for: "--ui-preview", in: ["Tokfuel", "--ui-preview", "/tmp/x"]) == "/tmp/x")
+        #expect(ScreenshotRenderer.output(for: "--ui-preview", in: ["Tokfuel", "--ui-preview", "-A"]) == nil)
+        #expect(ScreenshotRenderer.output(for: "--screenshot", in: ["Tokfuel"]) == nil)
+    }
+
+    /// プレビューのワークフローは画面名の一覧を別に持つので、ずれると新しい画面がレビューに出ない。
+    @Test func ワークフローの一覧と画面がそろっている() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let workflow = try String(
+            contentsOf: root.appendingPathComponent(".github/workflows/ui-preview.yml"), encoding: .utf8)
+        let order = try #require(workflow.firstMatch(of: /ORDER=\(([^)]*)\)/)).1.split(separator: " ").map(String.init)
+        #expect(order == ScreenshotRenderer.screens.map(\.name))
+    }
+}
+#endif

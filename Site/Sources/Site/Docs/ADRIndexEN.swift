@@ -29,7 +29,7 @@ struct ADRIndexEN: StaticPage {
                     Text("0002 — Split SPM targets into UI / Store / sources layers · Proposed · Issue #109")
                 }
                 ListItem {
-                    Text("0003 — Ask users to register the providers to count · Proposed · Issue #169")
+                    Text("0003 — Build a native usage ledger and show it in a menu and a window · Proposed · Issue #5")
                 }
             }
 

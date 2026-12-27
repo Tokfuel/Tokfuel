@@ -42,11 +42,9 @@ Anything that breaks that is in scope:
 
 - **Data leaving the machine.** Any network send other than the opt-in USD→JPY exchange-rate
   request, or usage data (project names, session content, costs) appearing in that request.
-- **Code execution.** A crafted transcript file or a crafted retok output that leads to code
-  execution, or a way for another process to control which `python3` the app spawns for the cost
-  analysis.
-- **Local state.** Tokfuel's own stored state (settings, the event log under
-  `~/Library/Application Support/Tokfuel`) being readable or writable by something that shouldn't
+- **Code execution.** A crafted history file or database that leads to code execution.
+- **Local state.** Tokfuel's own stored state (settings, and the usage history and event log
+  under `~/Library/Application Support/Tokfuel`) being readable or writable by something that shouldn't
   reach it.
 - **Distribution.** A way to get a modified build to users, e.g. by tampering with a release
   artifact or with the release workflow.
@@ -57,8 +55,6 @@ Anything that breaks that is in scope:
   and notarized by Apple, so they open with no Gatekeeper warning (as documented in the README).
   Local builds and release artifacts from environments without the Developer ID secrets fall back to
   ad-hoc signing; the resulting Gatekeeper prompt is expected and is not a vulnerability.
-- **Bugs in `python3` or in upstream [retok](https://github.com/d-date/retok).** retok is vendored
-  unmodified — please report those upstream. Tell us if the *way Tokfuel invokes it* is the problem.
 - **Attacks that require already controlling the user's account.** Everything Tokfuel reads is
   already readable by that user, so this grants an attacker nothing new.
 - **Non-security bugs and crashes.** Those go in a normal

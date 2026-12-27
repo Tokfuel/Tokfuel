@@ -31,87 +31,54 @@ struct UsageGuideEN: StaticPage {
             .listMarkerStyle(.ordered)
 
             Text("""
-            Requires macOS 14 or later, plus python3 for the cost analysis (already \
-            included with the Xcode Command Line Tools). Without python3, cost \
-            analysis degrades gracefully — everything else keeps working.
+            Requires macOS 14 or later. Nothing else to install.
             """)
             .foregroundStyle(.secondary)
 
-            Text("Reading the menu bar").docsSubheading()
+            Text("Check from the menu bar").docsSubheading()
 
             Text("""
-            The ⛽️ icon shows today's or this month's cost, a percent, or a ring \
-            gauge — pick which in Settings. It turns orange near a budget limit and \
-            red once you're over it. Click it to open the popover: current cost, a \
-            daily chart for today / this week / this month / this year, a per-model \
-            breakdown, and top sessions.
+            Today's cost sits next to the ⛽️ icon. Click it for a menu that compares today \
+            with your usual spending by this time and lists the projects that cost the most. \
+            Set a budget in Settings and the pump fills to the level of what remains. It turns \
+            orange near the limit and red past it, with one notification each time.
             """)
             .foregroundStyle(.secondary)
 
-            Text("Budgets").docsSubheading()
+            Text("Explore in the window").docsSubheading()
 
             Text("""
-            Set independent monthly and daily limits in Settings. Near a limit you \
-            get a heads-up — a notification, a floating alert window, or both — fired \
-            once when the level rises.
+            Choose 使用状況を表示 (Show Usage) in the menu to open the window. Switch between day, \
+            week, month, and year, and use the arrows to move between periods. Break the table \
+            down by project, model, or agent. Select a row to highlight its share in the chart, \
+            or click a bar to open that day or month. The File menu exports the current period \
+            as CSV.
             """)
             .foregroundStyle(.secondary)
 
-            Text("Registering providers").docsSubheading()
+            Text("Supported agents").docsSubheading()
 
             Text("""
-            The first time you open the popover, it asks which providers to show: \
-            Claude, Codex, Cursor, OpenCode, GitHub Copilot, Grok Build, or Pi. \
-            The ones with history on this Mac are preselected, and Tokfuel never \
-            reads a provider you left out. Change the choice later in Settings or \
-            from the menu at the popover's top left.
+            Claude Code, Codex, Cursor, OpenCode, GitHub Copilot, Grok Build, and Pi. Agents \
+            found on your Mac are counted automatically. Turn one off in Settings and Tokfuel \
+            stops reading its data.
             """)
             .foregroundStyle(.secondary)
+
+            Text("What the amounts mean").docsSubheading()
 
             Text("""
-            Cursor usage comes from Cursor's own dashboard API. When it can't be \
-            fetched the popover says so, so $0 is never mistaken for "no usage". \
-            Usage with no recorded cost, such as GitHub Copilot's, is shown as \
-            unpriced and left out of the total.
+            Amounts are estimates at public API prices, not what a flat-rate plan bills you. A \
+            model with no known price shows "—" and is left out of the total.
             """)
             .foregroundStyle(.secondary)
-
-            Text("Exporting usage").docsSubheading()
-
-            Text("""
-            The popover's ⋯ menu has daily and monthly CSV export for the currently \
-            shown period, each with period totals and a per-model cost breakdown — \
-            useful for an admin collecting a team's spend by hand. Nothing is sent \
-            anywhere on its own.
-            """)
-            .foregroundStyle(.secondary)
-
-            Text("Settings you’ll touch most").docsSubheading()
-
-            List {
-                ListItem {
-                    Text("Menu bar — today’s / this month’s amount, a percent, or a ring gauge.")
-                }
-                ListItem {
-                    Text("Budgets — monthly and daily caps, plus notification / floating alert style.")
-                }
-                ListItem {
-                    Text("Providers — which providers are read and counted.")
-                }
-                ListItem {
-                    Text("JPY display — fetches FX once a day when enabled (no usage data on the wire).")
-                }
-                ListItem {
-                    Text("Analytics — distribution builds only; off until you consent. Events go through AnalyticsService.")
-                }
-            }
 
             Text("Updates").docsSubheading()
 
             Text("""
-            When a newer version exists, an Update button appears at the top of \
-            the popover. Detection polls GitHub Releases at launch and every 24 hours \
-            after; the asset downloads only when you click the button.
+            When a newer version exists, an update item appears in the \
+            menu. Detection polls GitHub Releases at launch and every 24 hours \
+            after; the download starts only when you choose it.
             """)
             .foregroundStyle(.secondary)
 

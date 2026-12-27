@@ -77,30 +77,22 @@ struct TestingJA: StaticPage {
 
             Text("Store / 合算・表示整形").fontWeight(.bold)
             List {
-                ListItem { Text("UsageStore — 合計、チャート、モデル別内訳の保持と更新") }
-                ListItem { Text("CostChart / CostDisplayMode / Formatting — 表示用の整形とモード") }
-                ListItem { Text("MenuBarReadout / MenuBarImage — メニューバーの読み出しと描画") }
-                ListItem { Text("RefreshScheduler — 待機時とアクティブ時の更新間隔") }
+                ListItem { Text("UsageLedger / UsagePeriod — 集計、期間、比較") }
+                ListItem { Text("ModelPricing — 公式の単価との一致と、未知のモデルの扱い") }
+                ListItem { Text("UsageStore — エージェントの合算、期間の移動、選択") }
             }
 
-            Text("Claude（retok）").fontWeight(.bold)
+            Text("履歴の読み取り").fontWeight(.bold)
             List {
-                ListItem { Text("RetokReport — レポートのデコード") }
-                ListItem { Text("TranscriptScanner — トランスクリプト走査") }
-            }
-
-            Text("Cursor / Codex").fontWeight(.bold)
-            List {
-                ListItem { Text("CursorDashboardService / CursorPricing / CursorPricingService — ダッシュボード取得と価格表") }
-                ListItem { Text("CursorCostDriver — コスト推定") }
-                ListItem { Text("CodexCostDriver — Codex CLI セッション由来のコスト") }
+                ListItem { Text("TranscriptSource / OpenCodeSource — 各エージェントの形式、追記分の読み取り、消えた履歴の保持") }
+                ListItem { Text("CursorSource / CursorDashboardService / CursorPricing — 使用量の取得と価格表") }
             }
 
             Text("Budget / Settings / その他").fontWeight(.bold)
             List {
                 ListItem { Text("BudgetMonitor — 月次・日次しきい値と一度きりの通知") }
                 ListItem { Text("AppSettings — UserDefaults ベースの設定") }
-                ListItem { Text("CSVExportService — 端末上だけの CSV 書き出し") }
+                ListItem { Text("CSVExport — 端末上だけの CSV 書き出し") }
                 ListItem { Text("UpdateChecker — Releases ポーリングとダウンロード境界") }
                 ListItem { Text("HTTPClient / RemoteDiagnosticsPolicy / UsageEventLog — 通信と診断ポリシー") }
                 ListItem { Text("ScreenshotRenderer — ui-preview 用フィクスチャ画面の描画") }
@@ -142,14 +134,13 @@ struct TestingJA: StaticPage {
             Text("UI プレビュー（スクリーンショット）").docsSubheading()
 
             Text("""
-            レビュアーが新しい UI を見られないままにしないための約束です。PopoverView、 \
-            SettingsView、AboutView、および単独で見せる新規 View（同意ダイアログやアラートなど）を \
+            レビュアーが新しい UI を見られないままにしないための約束です。画面や状態を \
             追加または変更するときは、同じ PR で次も更新します。
             """)
             .foregroundStyle(.secondary)
 
             List {
-                ListItem { Text("ScreenshotRenderer.allScreens() のフィクスチャ画面") }
+                ListItem { Text("ScreenshotRenderer.screens のフィクスチャ画面") }
                 ListItem { Text("ui-preview.yml の ORDER / screen_title リスト") }
             }
 

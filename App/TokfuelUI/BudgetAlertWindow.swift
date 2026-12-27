@@ -4,9 +4,6 @@ import TokfuelCore
 import TokfuelSettings
 import TokfuelStore
 import TokfuelBudget
-import TokfuelAnalytics
-import TokfuelClaude
-import TokfuelCursor
 
 @MainActor
 public final class BudgetAlertWindow {
@@ -50,7 +47,7 @@ public final class BudgetAlertWindow {
         let hosting = NSHostingController(rootView: Host(model: model))
         let panel = NSPanel(contentViewController: hosting)
         panel.styleMask = [.titled, .closable, .fullSizeContentView, .nonactivatingPanel]
-        panel.title = MenuBarReadout.windowTitle("Tokfuel 予算アラート")
+        panel.title = "Tokfuel 予算アラート"
         panel.titlebarAppearsTransparent = true
         panel.titleVisibility = .hidden
         panel.isFloatingPanel = true
@@ -69,7 +66,6 @@ public final class BudgetAlertWindow {
             BudgetAlertView(content: model.content,
                             onClose: { model.onClose() },
                             onOpenSettings: { model.onOpenSettings() })
-                .tint(.orange)   // App.swift と同じアクセント
         }
     }
 }

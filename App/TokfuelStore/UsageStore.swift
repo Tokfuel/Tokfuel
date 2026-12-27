@@ -1,488 +1,178 @@
-import Foundation
 import Combine
+import Foundation
 import TokfuelCore
 import TokfuelSettings
-import TokfuelClaude
-import TokfuelCursor
-import TokfuelCodex
-import TokfuelBudget
 
 @MainActor
 public final class UsageStore: ObservableObject {
-    @Published public var daily: [DailyUsage] = []
-    @Published public var lastUpdated: Date?
-    @Published public var isLoading = false
+    @Published public private(set) var ledger = UsageLedger.empty
+    @Published public private(set) var problems: [Agent: SourceProblem] = [:]
+    /// 一度も読み終えていない間だけ「読み込み中」を出し、以後の更新は静かに差し替える。
+    @Published public private(set) var hasLoaded = false
 
-    @Published private var loadedReport: RetokReport?
+    @Published public var period: UsagePeriod { didSet { if period != oldValue { selection = nil } } }
+    @Published public var grouping: UsageLedger.Grouping {
+        didSet {
+            guard grouping != oldValue else { return }
+            selection = nil
+            defaults.set(grouping.rawValue, forKey: Self.groupingKey)
+        }
+    }
+    @Published public var selection: UsageLedger.Row.ID?
 
-    public var report: RetokReport? {
-        get {
-            #if DEBUG
-            return DebugSettings.shared.simulatesMissingReport ? nil : loadedReport
-            #else
-            return loadedReport
-            #endif
-        }
-        set { loadedReport = newValue }
-    }
-    @Published public var retokError: String?
-    @Published public var isReportLoading = false
-    /// 連打時に古い結果が新しい結果を上書きしないようにする世代カウンタ。
-    private var reportGeneration = 0
-    private var budgetGeneration = 0
-    private var reportTask: Task<Void, Never>?
-    /// 追従モードの軽い更新（reloadToday）。重い集計とは別に持ち、互いに打ち消し合わせない。
-    private var todayTask: Task<Void, Never>?
-    private var budgetTask: Task<Void, Never>?
-    private var transcriptTask: Task<Void, Never>?
-    @Published public var reportPeriod: ReportPeriod {
-        didSet {
-            if oldValue != reportPeriod {
-                defaults.set(reportPeriod.rawValue, forKey: Keys.reportPeriod)
-                reloadReport()
-            }
-        }
-    }
-    /// 推移チャートの描画形式（日別バー / 累積折れ線）。純粋な表示切替なので再解析はしない。
-    @Published public var costChartStyle: CostChartStyle {
-        didSet {
-            if oldValue != costChartStyle {
-                defaults.set(costChartStyle.rawValue, forKey: Keys.costChartStyle)
-            }
-        }
-    }
-    let settings: AppSettings
+    public let settings: AppSettings
     private let defaults: UserDefaults
-    let costDrivers: [any CostDriver]
+    private var sources: [any UsageSource]
+    private var generation = 0
+    private let now: () -> Date
 
-    /// private にしていないのは、表示モデルのテストから直接注入できるようにするため。
-    /// （extension は保持型プロパティを持てないので、この 2 つだけ本体に残る）。
-    @Published public var driverDailyByID: [String: [String: Double]] = [:]
+    private static let groupingKey = "usageGrouping"
 
-    @Published public var driverModelByID: [String: [String: Double]] = [:]
-
-    @Published public var driverTokensByID: [String: [String: TokenUsage]] = [:]
-
-    @Published public var driverHealthByID: [String: CostSnapshot.Health] = [:]
-
-    /// 「劣化しているなら開くたび取り直す」にはしない——retok の再実行を伴うので、
-    /// ユーザーが実際にサインインしに行った回だけに限る。
-    @Published public var awaitingSignInRecheck = false
-
-    @Published public var driverSessionsByID: [String: [CostSnapshot.Session]] = [:]
-
-    public nonisolated static let costChartStyleKey = "costChartStyle"
-    public nonisolated static let reportPeriodKey = "reportPeriod"
-    /// 旧ローリング日数。新キー未設定時の移行読み取り専用。もう書かない。
-    public nonisolated static let legacyReportDaysKey = "reportDays"
-
-    private enum Keys {
-        static let reportPeriod = UsageStore.reportPeriodKey
-        static let legacyReportDays = UsageStore.legacyReportDaysKey
-        static let costChartStyle = UsageStore.costChartStyleKey
-    }
-
-    public init(
-        settings: AppSettings = .shared,
-        defaults: UserDefaults = .standard,
-        costDrivers: [any CostDriver] = []
-    ) {
+    public init(settings: AppSettings = .shared, defaults: UserDefaults = .standard,
+                sources: [any UsageSource], now: @escaping () -> Date = Date.init) {
         self.settings = settings
         self.defaults = defaults
-        self.costDrivers = costDrivers
-        reportPeriod = Self.resolvedReportPeriod(in: defaults)
-        costChartStyle = CostChartStyle(
-            rawValue: defaults.string(forKey: Keys.costChartStyle) ?? "") ?? .daily
+        self.sources = sources
+        self.now = now
+        period = UsagePeriod(.week, containing: now())
+        grouping = UsageLedger.Grouping(rawValue: defaults.string(forKey: Self.groupingKey) ?? "") ?? .project
     }
 
-    public nonisolated static func resolvedReportPeriod(in defaults: UserDefaults) -> ReportPeriod {
-        if let raw = defaults.string(forKey: reportPeriodKey),
-           let period = ReportPeriod(rawValue: raw) {
-            return period
-        }
-        if defaults.object(forKey: legacyReportDaysKey) != nil {
-            return ReportPeriod.migrated(
-                fromLegacyDays: defaults.integer(forKey: legacyReportDaysKey))
-        }
-        return .thisMonth
+    public func replaceSources(_ sources: [any UsageSource]) {
+        self.sources = sources
+        refresh()
     }
 
-    @Published private var reportedBudgetSpendBySource: [String: Double] = [:]
-
-    /// DEBUG では読み取りだけデバッグ上書きを通す。書き込みは常に実データ側へ入るので、
-    /// 上書きを OFF にすればそのまま元の数字に戻る。
-    public var budgetSpend: Double {
-        get {
-            #if DEBUG
-            if DebugSettings.shared.simulatesMissingMonth { return 0 }
-            if let override = DebugSettings.shared.month { return override }
-            #endif
-            return Self.displayedSpend(
-                bySource: reportedBudgetSpendBySource,
-                enabled: settings.enabledProviders)
-        }
-        set {
-            setBudgetSpend(bySource: [UsageProvider.claude.id: newValue])
-        }
+    private var includedSources: [any UsageSource] {
+        sources.filter { settings.isIncluded($0.agent) && $0.isAvailable }
     }
 
-    public func budgetSpend(forSource id: String) -> Double { reportedBudgetSpendBySource[id] ?? 0 }
-
-    public func setBudgetSpend(bySource: [String: Double]) {
-        if reportedBudgetSpendBySource != bySource { reportedBudgetSpendBySource = bySource }
+    /// まだ入っていないエージェントの場所も見張り、入れた直後の利用から数える。
+    public var watchedPaths: [String] {
+        sources.filter { settings.isIncluded($0.agent) }.flatMap(\.watchedPaths)
     }
 
-    @Published private var reportedDailyAverage: Double = 0
-
-    public var dailyAverage30: Double {
-        get {
-            #if DEBUG
-            if DebugSettings.shared.simulatesMissingMonth { return 0 }
-            return DebugSettings.shared.average ?? reportedDailyAverage
-            #else
-            return reportedDailyAverage
-            #endif
-        }
-        set { if reportedDailyAverage != newValue { reportedDailyAverage = newValue } }
+    public func isDetected(_ agent: Agent) -> Bool {
+        sources.contains { $0.agent == agent && $0.isAvailable }
     }
 
-    @Published private var reportedActiveDays = 0
+    public var hasDetectedAgents: Bool { !includedSources.isEmpty }
 
-    public var activeDaysInPeriod: Int {
-        get {
-            #if DEBUG
-            if DebugSettings.shared.simulatesMissingMonth { return 0 }
-            #endif
-            return reportedActiveDays
-        }
-        set { if reportedActiveDays != newValue { reportedActiveDays = newValue } }
-    }
-
-    public static func dailyAverage(in daily: [String: RetokReport.DailyCost],
-                             since start: String, before today: String) -> Double {
-        let window = daily.filter { $0.key >= start && $0.key < today && $0.value.cost > 0 }
-        guard !window.isEmpty else { return 0 }
-        return window.values.reduce(0) { $0 + $1.cost } / Double(window.count)
-    }
-
-    public static func activeDays(in daily: [String: RetokReport.DailyCost], since start: String) -> Int {
-        daily.filter { $0.key >= start && $0.value.cost > 0 }.count
-    }
-
-    public func menuBarInput(isFollowing: Bool = false) -> MenuBarInput {
-        // レートの UserDefaults 読み取りを含む変換なので、明滅ループ（最大 12Hz）で
-        // 呼ばれても 1 回の呼び出しにつき 1 回ずつで済むようここだけで評価する。
-        let dailyLimitUSD = settings.dailyBudgetLimitUSD
-        let monthlyLimitUSD = settings.budgetLimitUSD
-        return MenuBarInput(
-            metric: settings.menuBarMetric,
-            representation: settings.menuBarRepresentation,
-            basis: settings.menuBarPercentBasis,
-            shape: settings.menuBarGaugeShape,
-            showsRemaining: settings.menuBarShowsRemaining,
-            showsIcon: settings.menuBarShowsIcon,
-            showsSources: settings.menuBarShowsSources,
-            prompts: today.prompts,
-            gauge: MenuBarReadout.gauge(
-                basis: settings.menuBarPercentBasis,
-                todaySpend: todayCost, monthSpend: budgetSpend,
-                dailyLimit: dailyLimitUSD, monthlyLimit: monthlyLimitUSD,
-                dailyAverage: dailyAverage30, activeDays: activeDaysInPeriod),
-            dailyLimit: dailyLimitUSD,
-            monthlyLimit: monthlyLimitUSD,
-            sources: menuBarSources,
-            isUnavailable: todayCostUnavailable,
-            todayLevel: dailyBudgetLevel,
-            monthLevel: budgetLevel,
-            isFollowing: isFollowing)
-    }
-
-    /// 表示モードで合成する前の生の値。表示から外しているソースが動いても追従モードには入る。
-    /// 劣化中の 0 は「取れなかった」なのでキーごと落とす。復旧時の 0 → 実額を増加と読むと誤発火する。
-    public var todayCostBySource: [String: Double] {
-        let today = Self.dateString(Date())
-        var byID = [UsageProvider.claude.id: report?.cost(on: today) ?? 0]
-        for (id, byDate) in driverDailyByID {
-            if case .degraded = driverHealthByID[id] { continue }
-            byID[id] = byDate[today] ?? 0
-        }
-        return byID
-    }
-
-    public var budgetLevel: BudgetLevel? {
-        guard settings.budgetLimit > 0 else { return nil }
-        return BudgetMonitor.level(spend: budgetSpend, limit: settings.budgetLimitUSD,
-                                   warnPercent: settings.budgetWarnPercent)
-    }
-
-    public var dailyBudgetLevel: BudgetLevel? {
-        guard settings.dailyBudgetLimit > 0 else { return nil }
-        return BudgetMonitor.level(spend: todayCost, limit: settings.dailyBudgetLimitUSD,
-                                   warnPercent: settings.budgetWarnPercent)
-    }
-
-    public var combinedBudgetLevel: BudgetLevel? {
-        switch (budgetLevel, dailyBudgetLevel) {
-        case let (m?, d?): return max(m, d)
-        case let (m?, nil): return m
-        case let (nil, d?): return d
-        case (nil, nil): return nil
-        }
-    }
-
-    /// 新規ユーザーがプロバイダを登録するまでは、どのソースも読まない。
-    private var isWaitingForRegistration: Bool { settings.providerRegistration == .pending }
-
-    /// 進行中の読み込みは古い選択に基づくので、`reload()` と違って完了を待たずに始め直す。
-    public func reloadForProviderChange() {
-        isLoading = false
-        reload()
-    }
-
-    public func reload() {
-        guard !isLoading, !isWaitingForRegistration else { return }
-        isLoading = true
-        reloadReport()
-        reloadBudget()
-        // 間に合わなくてもよい — 取れれば次回以降の CursorPricing.cost() から新しい表を使う。
-        if settings.isEnabled(.cursor) {
-            Task { await CursorPricingService.refreshIfNeeded() }
-        }
-        rescanTranscripts()
-    }
-
-    /// 今日を含む短い窓だけを取り直し、32 日集計と表示窓の再解析は回さない。
-    /// python3 のサブプロセスを走らせるので、走査日数は 1 日に絞る。
-    public func reloadToday() {
-        guard !isWaitingForRegistration else { return }
-        let lang = settings.language.resolved
-        let today = Self.dateString(Date())
-        let generation = reportGeneration
-        todayTask?.cancel()
-        todayTask = Task {
-            async let retokTask = self.fetchClaudeReport(days: 1, lang: lang)
-            async let driverTask = self.fetchDriverSnapshots(from: today, to: today)
-
-            let short = try? await retokTask
-            guard !Task.isCancelled, generation == self.reportGeneration else { return }
-            // 表示中のレポートがまだ無いうちは何もしない。1 日ぶんのレポートで埋めると、
-            // 期間合計もモデル別も今日だけの値になって誤解を招く（長期集計が届けば埋まる）。
-            if let short, let current = self.report {
-                self.report = current.merging(daily: short.daily)
-            }
-            let snapshots = await driverTask
-            guard !Task.isCancelled, generation == self.reportGeneration else { return }
-            // 追従中に取得できなくなったら、その場で劣化へ倒して「—」と注意書きを出す。
-            for (id, snapshot) in snapshots {
-                var merged = self.driverDailyByID[id] ?? [:]
-                for (date, cost) in snapshot.daily { merged[date] = cost }
-                self.driverDailyByID[id] = merged
-                self.driverHealthByID[id] = snapshot.health
-            }
-        }
-        rescanTranscripts()
-    }
-
-    private func fetchClaudeReport(days: Int, lang: String) async throws -> RetokReport {
-        guard settings.isEnabled(.claude) else { return .empty(periodDays: days) }
-        let claudeDir = settings.claudeDirectoryURL
-        let isDefault = claudeDir.standardizedFileURL.path
-            == URL(fileURLWithPath: AppSettings.defaultClaudeDirectory).standardizedFileURL.path
-        return try await RetokService.run(
-            days: days, lang: lang,
-            projectsDir: isDefault ? nil : claudeDir.appendingPathComponent("projects"),
-            provider: "claude")
-    }
-
-    private func rescanTranscripts() {
-        let projectsDir = settings.claudeDirectoryURL.appendingPathComponent("projects")
-        transcriptTask?.cancel()
-        let readsClaude = settings.isEnabled(.claude)
-        transcriptTask = Task.detached(priority: .userInitiated) {
-            let daily = readsClaude ? TranscriptScanner.scan(projectsDir: projectsDir) : []
-            guard !Task.isCancelled else { return }
-            await MainActor.run { [weak self] in
-                guard let self else { return }
-                self.daily = daily
-                self.lastUpdated = Date()
-                if self.isLoading { self.isLoading = false }
-            }
-        }
-    }
-
-    public func reloadReport() {
-        guard !isWaitingForRegistration else { return }
-        let period = reportPeriod
-        let weekStart = settings.weekStart
-        let window = Self.reportWindow(period: period, weekStart: weekStart)
-        let days = window.days
-        let lang = settings.language.resolved
-        let readsClaude = settings.isEnabled(.claude)
-        reportGeneration += 1
-        let generation = reportGeneration
-        reportTask?.cancel()
-        isReportLoading = true
-        let cacheKeyPath = settings.claudeDirectoryURL.standardizedFileURL.path
-        if readsClaude, let cached = ReportCache.shared.load(
-            period: period, weekStart: weekStart, days: days,
-            lang: lang, projectsPath: cacheKeyPath
-        ) {
-            report = cached
-        }
-        let from = window.start
-        let to = Self.dateString(Date())
-        reportTask = Task {
-            async let retokTask = self.fetchClaudeReport(days: days, lang: lang)
-            async let driverTask = self.fetchDriverSnapshots(from: from, to: to)
-            async let sessionTask = self.fetchDriverSessions(from: from, to: to)
-
-            do {
-                let r = try await retokTask
-                guard !Task.isCancelled, generation == self.reportGeneration else { return }
-                self.report = r
-                if readsClaude {
-                    ReportCache.shared.save(
-                        r, period: period, weekStart: weekStart, days: days,
-                        lang: lang, projectsPath: cacheKeyPath)
+    @discardableResult
+    public func refresh(isUserInitiated: Bool = false) -> Task<Void, Never> {
+        generation += 1
+        let generation = generation
+        let sources = includedSources
+        // 前回の読み込みは止めない。読み取った続きの位置は次に引き継がれるので、捨てると二度手間になる。
+        return Task {
+            let readings = await withTaskGroup(of: (Agent, SourceReading).self) { group in
+                for source in sources {
+                    group.addTask { (source.agent, await source.load(isUserInitiated: isUserInitiated)) }
                 }
-                self.retokError = nil
-            } catch is CancellationError {
-                return
-            } catch {
-                guard !Task.isCancelled, generation == self.reportGeneration else { return }
-                self.retokError = error.localizedDescription
-                // report が nil のままだと Cursor / Codex のチャートまで丸ごと出ないので、空で埋めて他ソースを見せる。
-                if self.report == nil { self.report = .empty(periodDays: days) }
+                var byAgent: [Agent: SourceReading] = [:]
+                for await (agent, reading) in group { byAgent[agent] = reading }
+                return byAgent
             }
-            self.isReportLoading = false
-
-            let snapshots = await driverTask
-            guard !Task.isCancelled, generation == self.reportGeneration else { return }
-            // 残る状態を作らないため、空の内訳も含めて毎回置き換える。
-            self.applyDriverSnapshots(snapshots)
-
-            let sessions = await sessionTask
-            guard !Task.isCancelled, generation == self.reportGeneration else { return }
-            self.applyDriverSessions(sessions)
+            let entries = readings.values.flatMap(\.entries)
+            let ledger = await Task.detached(priority: .userInitiated) {
+                UsageLedger(entries: entries)
+            }.value
+            guard generation == self.generation else { return }
+            self.ledger = ledger
+            self.problems = readings.compactMapValues(\.problem)
+            self.hasLoaded = true
         }
     }
 
-    public func reloadBudget() {
-        // 集計が不要になった場合も含めて先に世代を進める。そうしないと、実行中の集計が
-        // 後から旧状態を書き戻す。
-        budgetGeneration += 1
-        let generation = budgetGeneration
-        budgetTask?.cancel()
-        guard !isWaitingForRegistration else { return }
-        guard settings.budgetLimit > 0
-                || settings.menuBarMetric.showsMonthlyCost
-                || settings.menuBarNeedsDailyAverage else {
-            budgetSpend = 0
-            dailyAverage30 = 0
-            activeDaysInPeriod = 0
-            return
+    // 日付が変わると「今日」が動くので、値を覚えずそのつど今の時刻から求める。
+
+    private var today: UsagePeriod { UsagePeriod(.day, containing: now()) }
+    private var thisMonth: UsagePeriod { UsagePeriod(.month, containing: now()) }
+
+    public var todayCost: Double { ledger.cost(in: today.interval) }
+    public var monthCost: Double { ledger.cost(in: thisMonth.interval) }
+
+    /// 数えている中に 1 つでも取れているものがあれば、その合計は意味を持つ。全滅なら 0 円は誤情報になる。
+    public var isCostUnknown: Bool {
+        let agents = includedSources.map(\.agent)
+        return !hasLoaded || (!agents.isEmpty && agents.allSatisfy { problems[$0] != nil } && ledger.isEmpty)
+    }
+
+    public func topProjectsToday(limit: Int) -> [UsageLedger.Row] {
+        Array(ledger.rows(in: today.interval, by: .project).filter { $0.cost > 0 }.prefix(limit))
+    }
+
+    public var periodCost: Double { ledger.cost(in: period.interval) }
+    public var rows: [UsageLedger.Row] { ledger.rows(in: period.interval, by: grouping) }
+    public var bars: [UsageLedger.Bar] { ledger.bars(for: period, selecting: selection, by: grouping) }
+    public var isCurrentPeriod: Bool { period.contains(now()) }
+    public var periodTitle: String { period.title(now: now()) }
+
+    public var canGoBack: Bool {
+        guard let first = ledger.firstDate else { return false }
+        return first < period.interval.start
+    }
+
+    /// 「今日」を開いたまま日をまたいだら、新しい今日へ進める。過去を見ている人の画面は動かさない。
+    public func followDayChange() {
+        let justBefore = Calendar.current.startOfDay(for: now()).addingTimeInterval(-1)
+        if period.contains(justBefore) { goToCurrent() }
+    }
+
+    public func go(by value: Int) { period = period.moved(by: value) }
+    public func goToCurrent() { period = UsagePeriod(period.unit, containing: now()) }
+
+    /// 過去を見ていても、その期間の頭を保ったまま単位だけを変える。今を含むなら今のままにする。
+    public func show(_ unit: UsagePeriod.Unit) {
+        period = UsagePeriod(unit, containing: isCurrentPeriod ? now() : period.interval.start)
+    }
+
+    public func open(_ bar: DateInterval) {
+        guard let finer = period.unit.finer, bar.start <= now() else { return }
+        period = UsagePeriod(finer, containing: bar.start)
+    }
+
+    public func showToday(project: UsageLedger.Row.ID?) {
+        period = today
+        guard let project else { return }
+        grouping = .project
+        selection = project
+    }
+
+    public struct Comparison: Equatable {
+        public let difference: Double
+        public let baseline: String
+        /// 1 割に満たない差を「多い」「少ない」と言うと、毎日どちらかに揺れて意味を失う。
+        public let isSimilar: Bool
+
+        init(cost: Double, reference: Double, baseline: String) {
+            difference = cost - reference
+            self.baseline = baseline
+            isSimilar = abs(difference) < reference * 0.1
         }
-        let period = settings.effectiveBudgetPeriod
-        let start = BudgetMonitor.periodStart(for: period)
-        let today = Self.dateString(Date())
-        budgetTask = Task {
-            async let retokTask = self.fetchClaudeReport(days: 32, lang: "en")
-            async let driverTask = self.fetchDriverSnapshots(from: start, to: today)
+    }
 
-            // retok が失敗しても（python3 なし等）二次ソースの結果は捨てない（CLAUDE.md ルール 4）。
-            let r = try? await retokTask
-            // 設定を連続で変えると 32 日集計が並走しうる。古い結果で新しい結果を上書きしない。
-            guard !Task.isCancelled, generation == self.budgetGeneration else { return }
-
-            let claudeSpend = r?.daily
-                .filter { $0.key >= start }
-                .values.reduce(0) { $0 + $1.cost } ?? 0
-            let driverSnapshots = await driverTask
-            var spendBySource = [UsageProvider.claude.id: claudeSpend]
-            for (id, snapshot) in driverSnapshots {
-                spendBySource[id] = snapshot.daily.values.reduce(0, +)
-            }
-            self.setBudgetSpend(bySource: spendBySource)
-            // reloadReport より予算窓の方が広いことがあるので、日別も予算側の結果で補完する。
-            for (id, snapshot) in driverSnapshots {
-                var merged = self.driverDailyByID[id] ?? [:]
-                for (date, cost) in snapshot.daily { merged[date] = cost }
-                self.driverDailyByID[id] = merged
-                self.driverHealthByID[id] = snapshot.health
-            }
-
-            // 稼働日数・日次平均は retok 専用の指標。budgetSpend と違い二次ソースの分が無いので、
-            // retok が取れなければ更新しない。
-            guard let r else { return }
-            self.activeDaysInPeriod = Self.activeDays(in: r.daily, since: start)
-            let now = Date()
-            // 平均は今日を含めないので、periodStart（今日を含む 30 日 = −29 日）とは 1 日ずれる。
-            let averageStart = Calendar.current.date(byAdding: .day, value: -30, to: now) ?? now
-            self.dailyAverage30 = Self.dailyAverage(in: r.daily,
-                                                    since: Self.dateString(averageStart),
-                                                    before: Self.dateString(now))
+    public var todayComparison: Comparison? {
+        ledger.typicalCost(until: now()).map {
+            Comparison(cost: todayCost, reference: $0, baseline: "いつものこの時刻")
         }
     }
 
-
-    public nonisolated static func dateString(_ date: Date) -> String {
-        LocalDay.string(from: date)
-    }
-
-    public nonisolated static func reportWindowStart(days: Int, endingOn end: Date = Date()) -> String {
-        let start = Calendar.current.date(byAdding: .day, value: -(days - 1), to: end) ?? end
-        return dateString(start)
-    }
-
-    public struct ReportWindow: Equatable, Sendable {
-        let start: String
-        let days: Int
-    }
-
-    public nonisolated static func reportWindow(
-        period: ReportPeriod,
-        weekStart: WeekStart,
-        endingOn end: Date = Date(),
-        timeZone: TimeZone = .current
-    ) -> ReportWindow {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = timeZone
-        cal.firstWeekday = weekStart.weekday
-        let endDay = cal.startOfDay(for: end)
-        let startDay: Date
-        switch period {
-        case .today:
-            startDay = endDay
-        case .thisWeek:
-            startDay = cal.dateInterval(of: .weekOfYear, for: endDay)?.start ?? endDay
-        case .thisMonth:
-            startDay = cal.dateInterval(of: .month, for: endDay)?.start ?? endDay
-        case .thisYear:
-            startDay = cal.dateInterval(of: .year, for: endDay)?.start ?? endDay
+    public var periodComparison: Comparison? {
+        if period.unit == .day, isCurrentPeriod { return todayComparison }
+        return ledger.previousCost(for: period, now: now()).map {
+            Comparison(cost: periodCost, reference: $0, baseline: previousName)
         }
-        let days = max(1, (cal.dateComponents([.day], from: startDay, to: endDay).day ?? 0) + 1)
-        return ReportWindow(start: LocalDay.string(from: startDay, calendar: cal), days: days)
     }
 
-    public var today: DailyUsage {
-        let key = Self.dateString(Date())
-        return daily.first { $0.date == key } ?? DailyUsage(date: key)
+    private var previousName: String {
+        let name: String
+        switch period.unit {
+        case .day: return "前の日"
+        case .week: name = isCurrentPeriod ? "先週" : "前の週"
+        case .month: name = isCurrentPeriod ? "先月" : "前の月"
+        case .year: name = isCurrentPeriod ? "去年" : "前の年"
+        }
+        return isCurrentPeriod ? "\(name)の同じ時点" : name
     }
-
-    public func todayCost(forSource id: String) -> Double { todayCostBySource[id] ?? 0 }
-
-    public var todayCost: Double {
-        #if DEBUG
-        if let override = DebugSettings.shared.today { return override }
-        #endif
-        return Self.displayedSpend(bySource: todayCostBySource, enabled: settings.enabledProviders)
-    }
-
-    public nonisolated static func displayedSpend(
-        bySource: [String: Double], enabled: Set<UsageProvider>
-    ) -> Double {
-        enabled.reduce(0) { $0 + (bySource[$1.id] ?? 0) }
-    }
-
 }
-

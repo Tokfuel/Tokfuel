@@ -2,9 +2,7 @@ import Foundation
 import Testing
 @testable import TokfuelCore
 @testable import TokfuelSettings
-@testable import TokfuelClaude
 @testable import TokfuelCursor
-@testable import TokfuelCodex
 @testable import TokfuelBudget
 @testable import TokfuelAnalytics
 @testable import TokfuelStore
@@ -177,7 +175,7 @@ struct CursorDashboardServiceParsingTests {
 /// イベントの日付は API 応答の timestamp だけで決まるため、窓をずらしても検証内容は変わらない。
 private func uniqueWindow(daysAgo: Int) -> (from: String, to: String) {
     let day = Calendar.current.date(byAdding: .day, value: -daysAgo, to: Date()) ?? Date()
-    let string = UsageStore.dateString(day)
+    let string = LocalDay.string(from: day)
     return (string, string)
 }
 
@@ -185,7 +183,7 @@ struct CursorDashboardServiceFetchTests {
     @Test func HTTP成功なら日別に合算する() async throws {
         CursorDashboardService.resetCacheForTesting()
         let window = uniqueWindow(daysAgo: 100)
-        let today = UsageStore.dateString(Date())
+        let today = LocalDay.string(from: Date())
         let millis = Int64(Date().timeIntervalSince1970 * 1000)
         let payload = """
         {
@@ -220,7 +218,7 @@ struct CursorDashboardServiceFetchTests {
     @Test func プラン枠内は合算せず金額欄が無いぶんは価格表で金額化する() async throws {
         CursorDashboardService.resetCacheForTesting()
         let window = uniqueWindow(daysAgo: 104)
-        let today = UsageStore.dateString(Date())
+        let today = LocalDay.string(from: Date())
         let millis = Int64(Date().timeIntervalSince1970 * 1000)
         let payload = """
         {
@@ -289,7 +287,7 @@ struct CursorDashboardServiceFetchTests {
     @Test func HTTP失敗ならnilでローカルへ落とせる() async {
         CursorDashboardService.resetCacheForTesting()
         let window = uniqueWindow(daysAgo: 101)
-        let today = UsageStore.dateString(Date())
+        let today = LocalDay.string(from: Date())
         let daily = await CursorDashboardService.dailyCosts(
             from: window.from,
             to: window.to,
@@ -311,7 +309,7 @@ struct CursorDashboardServiceFetchTests {
     @Test func トークンもセッションも無ければnil() async {
         CursorDashboardService.resetCacheForTesting()
         let window = uniqueWindow(daysAgo: 102)
-        let today = UsageStore.dateString(Date())
+        let today = LocalDay.string(from: Date())
         let daily = await CursorDashboardService.dailyCosts(
             from: window.from,
             to: window.to,
@@ -323,7 +321,7 @@ struct CursorDashboardServiceFetchTests {
     @Test func 成功してイベント0件なら空辞書() async throws {
         CursorDashboardService.resetCacheForTesting()
         let window = uniqueWindow(daysAgo: 103)
-        let today = UsageStore.dateString(Date())
+        let today = LocalDay.string(from: Date())
         let payload = Data("{\"totalUsageEventsCount\":0,\"usageEventsDisplay\":[]}".utf8)
         let daily = await CursorDashboardService.dailyCosts(
             from: window.from,

@@ -46,7 +46,7 @@ struct Home: StaticPage {
         .horizontalAlignment(.leading)
 
         Section {
-            Image("/images/screenshot.png", description: "Tokfuel's menu-bar popover showing cost, budgets, and per-model breakdown")
+            Image("/images/screenshot.png", description: "Tokfuel usage window showing a week of cost and a breakdown by project")
                 .resizable()
                 .cornerRadius(12)
                 .frame(maxWidth: 720)
@@ -63,11 +63,9 @@ struct Home: StaticPage {
                     .fontWeight(.bold)
 
                 Text("""
-                Tokfuel reads what Claude Code, Codex CLI, and Cursor already \
-                leave on your Mac (~/.claude/projects/, ~/.codex/sessions/, and \
-                Cursor's local data) — no hooks, no setup. Each source stays \
-                labeled; nothing is mixed into a silent Claude total. Usage data \
-                and prompts never leave your Mac. The few network calls \
+                Tokfuel reads the usage history that Claude Code, Codex, Cursor, \
+                and other agents already keep on your Mac. No hooks, no setup. \
+                Usage data and prompts never leave your Mac. The few network calls \
                 (optional FX rate, Cursor pricing / dashboard when present, \
                 update checks, and — in distribution builds — Crashlytics plus \
                 opt-in Analytics) are listed on the privacy page.

@@ -1,101 +1,32 @@
 import Foundation
 
-public enum ReportLanguage: String, CaseIterable, Identifiable, Sendable {
-    case auto, en, ja
-    public var id: String { rawValue }
-    public var label: String {
-        switch self {
-        case .auto: return "自動 (OS 設定)"
-        case .en: return "English"
-        case .ja: return "日本語"
-        }
-    }
-    public var resolved: String {
-        switch self {
-        case .auto: return Locale.current.language.languageCode?.identifier ?? "en"
-        case .en: return "en"
-        case .ja: return "ja"
-        }
-    }
-}
+public enum MenuBarValue: String, CaseIterable, Identifiable, Sendable {
+    case none, today, month
 
-public enum BudgetPeriod: String, CaseIterable, Identifiable, Sendable {
-    case rolling30
-    case calendarMonth
     public var id: String { rawValue }
+
     public var label: String {
         switch self {
-        case .rolling30: return "過去 30 日間（今日から遡る）"
-        case .calendarMonth: return "今月（1 日から）"
+        case .none: return "なし"
+        case .today: return "今日のコスト"
+        case .month: return "今月のコスト"
         }
     }
 }
 
 public enum BudgetAlertStyle: String, CaseIterable, Identifiable, Sendable {
-    case notification
-    case alert
-    case both
+    case notification, alert, both
+
     public var id: String { rawValue }
+
     public var label: String {
         switch self {
         case .notification: return "通知"
-        case .alert: return "アラートウィンドウ"
-        case .both: return "通知とアラートウィンドウ"
+        case .alert: return "最前面のウインドウ"
+        case .both: return "通知と最前面のウインドウ"
         }
     }
+
     public var usesNotification: Bool { self != .alert }
     public var usesAlertWindow: Bool { self != .notification }
-}
-
-public enum WeekStart: String, CaseIterable, Identifiable, Sendable {
-    case saturday, sunday, monday
-    public var id: String { rawValue }
-    public var label: String {
-        switch self {
-        case .saturday: return "土曜日"
-        case .sunday: return "日曜日"
-        case .monday: return "月曜日"
-        }
-    }
-    public var weekday: Int {
-        switch self {
-        case .sunday: return 1
-        case .monday: return 2
-        case .saturday: return 7
-        }
-    }
-}
-
-public enum ReportPeriod: String, CaseIterable, Identifiable, Sendable {
-    case today, thisWeek, thisMonth, thisYear
-    public var id: String { rawValue }
-    public var label: String {
-        switch self {
-        case .today: return "今日"
-        case .thisWeek: return "今週"
-        case .thisMonth: return "今月"
-        case .thisYear: return "今年"
-        }
-    }
-
-    public static func migrated(fromLegacyDays days: Int) -> ReportPeriod {
-        switch days {
-        case 1: return .today
-        case 7: return .thisWeek
-        case 365: return .thisYear
-        default: return .thisMonth
-        }
-    }
-}
-
-public enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
-    case system, light, dark
-    public var id: String { rawValue }
-    public var label: String {
-        switch self {
-        case .system: return "システム"
-        case .light: return "ライト"
-        case .dark: return "ダーク"
-        }
-    }
 }

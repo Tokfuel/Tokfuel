@@ -11,9 +11,8 @@ struct ArchitectureJA: StaticPage {
             Text("アーキテクチャ").docsTitle()
 
             Text("""
-            Tokfuel はサーバーを持たない SwiftUI 製のメニューバーアプリ。表示する \
-            数字はすべて、Claude Code・Cursor・Codex CLI が Mac にすでに残している \
-            ファイルを読み取って作られる。
+            Tokfuel はサーバーを持たないネイティブのメニューバーアプリ。表示する \
+            数字は、各エージェントが Mac に残している使用履歴を読んで作る。
             """)
             .foregroundStyle(.secondary)
 
@@ -35,7 +34,7 @@ struct ArchitectureJA: StaticPage {
                 ListItem {
                     Text {
                         Code("TokfuelUI")
-                        " — ポップオーバー・設定・About など表示"
+                        " — メニュー、使用状況のウインドウ、設定"
                     }
                 }
                 ListItem {
@@ -48,13 +47,9 @@ struct ArchitectureJA: StaticPage {
                 }
                 ListItem {
                     Text {
-                        Code("TokfuelClaude")
+                        Code("TokfuelAgents")
                         " / "
                         Code("TokfuelCursor")
-                        " / "
-                        Code("TokfuelCodex")
-                        " / "
-                        Code("TokfuelAgents")
                         " / "
                         Code("TokfuelBudget")
                         " — 取得・判定などの sources"
@@ -79,29 +74,31 @@ struct ArchitectureJA: StaticPage {
             }
             .foregroundStyle(.secondary)
 
-            Text("UsageStore：唯一の情報源").docsSubheading()
+            Text("UsageLedger：全履歴を畳んだ台帳").docsSubheading()
 
             Text("""
-            UsageStore（TokfuelStore）は全ビューが参照する唯一の @MainActor オブジェクト。 \
-            現在のコスト合計・チャート・モデル別内訳を保持し、タイマーで更新する（待機中は \
-            10 分ごと、コストが動くと 5 分間だけ 1 分ごとに切り替わる）。 \
-            PopoverView など UI 側は純粋な表示層のままで、設定は AppSettings \
-            （UserDefaults ベース）に分離している。
+            UsageLedger（TokfuelCore）は、全エージェントの記録を「1 時間 × エージェント × \
+            プロジェクト × モデル」に畳んだもの。期間や切り口を変えても履歴は読み直さず、 \
+            ここへの問い合わせだけで答える。UsageStore（TokfuelStore）がこれを持ち、全ビューが \
+            参照する唯一の @MainActor オブジェクトになる。
             """)
             .foregroundStyle(.secondary)
 
-            Text("RetokService：Claude Code 自身のトランスクリプトを読む").docsSubheading()
+            Text("TranscriptArchive：履歴を追記分だけ読む").docsSubheading()
 
-            Text {
-                "RetokService（TokfuelClaude）は同梱の "
-                Link("retok", target: "https://github.com/Tokfuel/Tokfuel/blob/main/App/TokfuelClaude/Resources/README-retok.md")
-                "（© Daiki Matsudate、MIT、無改変で同梱）を呼び出し、Claude Code が "
-                "自分で書き出す "
-                Code("~/.claude/projects/")
-                " のトランスクリプトを解析する。フックも追加インストールも設定も不要。"
-                "python3 は任意の依存で、無くてもコスト分析だけが縮退し、他の機能は"
-                "動き続ける。"
-            }
+            Text("""
+            TranscriptArchive（TokfuelAgents）は、履歴ファイルの増えた部分だけを読み、集計に \
+            要る項目を Mac の中に最長 2 年残す。エージェントが古い履歴を消しても、過去の合計は \
+            変わらない。ファイルの変化は FSEvents で受け取る。
+            """)
+            .foregroundStyle(.secondary)
+
+            Text("ModelPricing：単価表").docsSubheading()
+
+            Text("""
+            ModelPricing（TokfuelCore）は公式ページの単価を持つ。表に無いモデルは「—」とし、 \
+            似た名前の単価では代用しない。保存するのはトークン数なので、単価を直すと過去分にも効く。
+            """)
             .foregroundStyle(.secondary)
 
             Text("BudgetMonitor").docsSubheading()
@@ -131,7 +128,7 @@ struct ArchitectureJA: StaticPage {
                         Code("CursorPricingService")
                         " — Cursor 自身が公開する価格表を 1 日 1 回取得し、"
                         "フォールバック経路の利用を補正する。価格を引けないモデルは "
-                        "当て推量のレートではなく $0 として計上する。"
+                        "当て推量のレートを使わず、単価不明として扱う。"
                     }
                 }
                 ListItem {
@@ -151,9 +148,8 @@ struct ArchitectureJA: StaticPage {
                 }
                 ListItem {
                     Text {
-                        Code("CSVExportService")
-                        " — retok レポートにすでにある当該期間のデータを、端末上だけで"
-                        "日次・月次 CSV に変換する。"
+                        Code("CSVExport")
+                        " — 表示中の期間の明細を、端末上だけで CSV に変換する。"
                     }
                 }
                 ListItem {
@@ -164,12 +160,6 @@ struct ArchitectureJA: StaticPage {
                     }
                 }
             }
-
-            Text("""
-            各ソースは独立に扱い、ラベル付きで区別する。Cursor や Codex のコストが \
-            ラベルなしで Claude の合計に混ざることはない。
-            """)
-            .foregroundStyle(.secondary)
 
             Text("App/ の木").docsSubheading()
 

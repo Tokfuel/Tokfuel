@@ -11,7 +11,7 @@ struct PrivacyOverviewJA: StaticPage {
             Text("プライバシー・通信ポリシー").docsTitle()
 
             Text("""
-            Tokfuel は Claude Code・Cursor・Codex CLI 由来の利用データ（プロンプト、 \
+            Tokfuel は 各エージェントの利用データ（プロンプト、 \
             トランスクリプト、コスト、パスなど）を Mac の外に一切出さない。例外は \
             下の一覧だけで、それ以外は無い。
             """)

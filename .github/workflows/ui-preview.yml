@@ -1,13 +1,10 @@
 name: UI Preview
 
-# ui-preview 📸 ラベルを付けると、メニューバー・設定・About・予算アラート・初回
-# Analytics 同意ダイアログの全画面（下の ORDER にある一覧。同じ画面の別状態も含む）を
-# 実物の UI からレンダリングし、PR コメントに絵として貼る
-# （TF-0034 / TF-0097）。render は Scripts/ui-preview.sh + ScreenshotRenderer.swift の
-# `allScreens()`（README 用スクリーンショットを撮る TF-0015 の `renderPNG` を土台にした拡張）に
-# 任せ、ここでは撮った PNG 群を publish するだけ。
-# PopoverView / SettingsView / AboutView / 新規の単独 View を足したら、
-# `ScreenshotRenderer.allScreens()` と下の ORDER / screen_title も同じ PR で更新する。
+# ui-preview 📸 ラベルを付けると、メニュー・使用状況・設定・予算アラートの全画面
+# （下の ORDER にある一覧。同じ画面の別状態も含む）を実物の UI から撮り、PR コメントに貼る。
+# 撮影は Scripts/ui-preview.sh と ScreenshotRenderer.swift の `screens` に任せ、
+# ここでは撮った PNG 群を publish するだけ。画面や状態を足したら ORDER / screen_title も更新する
+# （ORDER とのずれは ScreenshotRendererTests が落とす）。
 #
 # コメント本文は 2 列の HTML サムネ格子にする（縦積みだと画面数が増えたとき見渡せない）。
 # 各セルは小さめ画像 + 「原寸を開く」リンクで、同じ raw.githubusercontent.com URL を指す。
@@ -61,25 +58,24 @@ jobs:
           # macos ランナーの既定 bash は 3.2（連想配列非対応）なので case で代用する。
           screen_title() {
             case "$1" in
-              popover) echo "メニューバー（ポップオーバー・ダーク）" ;;
-              popover-light) echo "ポップオーバー - ライト外観（操作口のコントラスト）" ;;
-              popover-update) echo "メニューバー - ヘッダーにアップデートボタンが出た状態" ;;
-              popover-cursor-degraded) echo "メニューバー - Cursor の使用量が取得できていない状態" ;;
-              popover-cursor-signin) echo "メニューバー - Cursor のサインインが切れた状態" ;;
-              popover-registration) echo "ポップオーバー - 初回のプロバイダ登録" ;;
-              popover-breakdown) echo "ポップオーバー - 内訳（モデル別）" ;;
-              popover-days) echo "ポップオーバー - 内訳（日別）" ;;
-              popover-sessions) echo "ポップオーバー - 内訳（セッション別）" ;;
-              settings) echo "設定" ;;
-              settings-advanced) echo "設定 - 「詳細」を開いた状態" ;;
-              settings-debug) echo "設定 - 「デバッグ」を開いた状態" ;;
-              about) echo "About" ;;
-              budget-alert) echo "予算アラートのウィンドウ" ;;
-              analytics-consent) echo "初回 Analytics 同意ダイアログ" ;;
+              menu) echo "メニュー" ;;
+              menu-signin) echo "メニュー - Cursor のサインインが切れた状態" ;;
+              usage-week) echo "使用状況 - 週" ;;
+              usage-week-dark) echo "使用状況 - 週（ダーク）" ;;
+              usage-selected) echo "使用状況 - 表の行を選んだ状態" ;;
+              usage-day) echo "使用状況 - 日" ;;
+              usage-year) echo "使用状況 - 年（モデル別）" ;;
+              usage-signin) echo "使用状況 - Cursor のサインインが切れた状態" ;;
+              usage-empty) echo "使用状況 - まだ利用が無い状態" ;;
+              settings-general) echo "設定 - 一般" ;;
+              settings-budget) echo "設定 - 予算" ;;
+              settings-agents) echo "設定 - エージェント" ;;
+              settings-privacy) echo "設定 - プライバシー" ;;
+              budget-alert) echo "予算アラートのウインドウ" ;;
               *) echo "$1" ;;
             esac
           }
-          ORDER=(popover popover-light popover-update popover-cursor-degraded popover-cursor-signin popover-registration popover-breakdown popover-days popover-sessions settings settings-advanced settings-debug about budget-alert analytics-consent)
+          ORDER=(menu menu-signin usage-week usage-week-dark usage-selected usage-day usage-year usage-signin usage-empty settings-general settings-budget settings-agents settings-privacy budget-alert)
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

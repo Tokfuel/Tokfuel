@@ -30,16 +30,23 @@ public enum Money {
         currency: DisplayCurrency,
         rate: Double
     ) -> String {
-        if currency == .jpy, rate > 0 {
-            let formatter = NumberFormatter()
-            formatter.numberStyle = .decimal
-            formatter.maximumFractionDigits = 0
-            formatter.locale = Locale(identifier: "en_US")
-            let yen = (usd * rate).rounded()
-            return "¥" + (formatter.string(from: NSNumber(value: yen))
-                          ?? String(format: "%.0f", yen))
+        if currency == .jpy, rate > 0 { return "¥" + grouped(usd * rate, digits: 0) }
+        return "$" + grouped(usd, digits: usd >= 100 ? 0 : 2)
+    }
+
+    /// 縦に並べて比べる表用。金額によって小数の有無が変わると、桁がそろわず大小を読み違える。
+    public nonisolated static func formatAligned(_ usd: Double) -> String {
+        let defaults = UserDefaults.standard
+        let rate = currentRate(in: defaults)
+        if defaults.string(forKey: currencyKey) == DisplayCurrency.jpy.rawValue, rate > 0 {
+            return "¥" + grouped(usd * rate, digits: 0)
         }
-        return usd >= 100 ? String(format: "$%.0f", usd) : String(format: "$%.2f", usd)
+        return "$" + grouped(usd, digits: 2)
+    }
+
+    private nonisolated static func grouped(_ value: Double, digits: Int) -> String {
+        value.formatted(.number.precision(.fractionLength(digits))
+            .rounded(rule: .toNearestOrAwayFromZero).locale(Locale(identifier: "en_US")))
     }
 
     public nonisolated static func currentRate(in defaults: UserDefaults = .standard) -> Double {

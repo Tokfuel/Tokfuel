@@ -2,9 +2,7 @@ import Foundation
 import Testing
 @testable import TokfuelCore
 @testable import TokfuelSettings
-@testable import TokfuelClaude
 @testable import TokfuelCursor
-@testable import TokfuelCodex
 @testable import TokfuelBudget
 @testable import TokfuelAnalytics
 @testable import TokfuelStore
@@ -25,26 +23,26 @@ struct MoneyFormattingTests {
     }
 
     @Test func 百ドル未満はセント2桁() {
-        #expect(PopoverView.money(0) == "$0.00")
-        #expect(PopoverView.money(0.05) == "$0.05")
-        #expect(PopoverView.money(99.99) == "$99.99")
+        #expect(Money.format(0) == "$0.00")
+        #expect(Money.format(0.05) == "$0.05")
+        #expect(Money.format(99.99) == "$99.99")
     }
 
     @Test func 百ドル以上は整数表示() {
-        #expect(PopoverView.money(100) == "$100")
-        #expect(PopoverView.money(1234.56) == "$1235")
+        #expect(Money.format(100) == "$100")
+        #expect(Money.format(1234.56) == "$1,235")
     }
 
     @Test func 日本円はレートで換算し整数円で桁区切り() {
         withJPY(rate: 150) {
-            #expect(PopoverView.money(2) == "¥300")
-            #expect(PopoverView.money(10) == "¥1,500")
+            #expect(Money.format(2) == "¥300")
+            #expect(Money.format(10) == "¥1,500")
         }
     }
 
     @Test func レート未取得の日本円はドルにフォールバック() {
         withJPY(rate: nil) {
-            #expect(PopoverView.money(2) == "$2.00")
+            #expect(Money.format(2) == "$2.00")
         }
     }
 
@@ -56,23 +54,16 @@ struct MoneyFormattingTests {
         #expect(Money.formatAxis(12, currency: .usd, rate: 0) == "$12")
     }
 
-    // メニューバーのタイトルは金額の書式に乗るため、表示通貨を握っているこのスイート内に置く
-
-    @Test func 今日と今月の金額は中黒と月で並ぶ() {
-        let input = MenuBarInput(metric: .both, representation: .amount,
-                                 gauge: MenuBarGauge(todaySpend: 12.34, monthSpend: 210))
-        #expect(MenuBarReadout.content(for: input).title == "$12.34 · 月 $210")
+    @Test func 表の金額は桁がそろう() {
+        #expect(Money.formatAligned(1638.2) == "$1,638.20")
+        #expect(Money.formatAligned(62.94) == "$62.94")
     }
 
-    @Test func 残額モードは上限との差を残として出す() {
-        let input = MenuBarInput(metric: .today, representation: .amount, showsRemaining: true,
-                                 gauge: MenuBarGauge(todaySpend: 4), dailyLimit: 10)
-        #expect(MenuBarReadout.content(for: input).title == "残 $6.00")
-    }
-
-    @Test func 上限が未設定なら残額モードでも消費額のまま() {
-        let input = MenuBarInput(metric: .today, representation: .amount, showsRemaining: true,
-                                 gauge: MenuBarGauge(todaySpend: 4))
-        #expect(MenuBarReadout.content(for: input).title == "$4.00")
+    // 金額を含む文は表示通貨に左右されるので、通貨を切り替えるこのスイートの中で確かめる。
+    @Test func 小さな差は同じくらいと言う() {
+        typealias Comparison = UsageStore.Comparison
+        #expect(ComparisonText.text(Comparison(cost: 10.5, reference: 10, baseline: "先週")) == "先週と同じくらい")
+        #expect(ComparisonText.text(Comparison(cost: 15, reference: 10, baseline: "先週")) == "先週より $5.00 多い")
+        #expect(ComparisonText.text(Comparison(cost: 5, reference: 10, baseline: "先週")) == "先週より $5.00 少ない")
     }
 }

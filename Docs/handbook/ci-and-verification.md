@@ -18,7 +18,7 @@ UI や配布に触れた変更では、必要に応じて `bash Scripts/build.sh
 |---|---|---|
 | [ci.yml](../../.github/workflows/ci.yml) | `App/**` 等の変更 | macOS 上で `swift test` |
 | [site-ci.yml](../../.github/workflows/site-ci.yml) | `Site/**` の変更 | Site のビルド |
-| [ui-preview.yml](../../.github/workflows/ui-preview.yml) | ラベル `ui-preview 📸` | ポップオーバー等の画像プレビュー |
+| [ui-preview.yml](../../.github/workflows/ui-preview.yml) | ラベル `ui-preview 📸` | メニュー、使用状況、設定などの画像プレビュー |
 | [release.yml](../../.github/workflows/release.yml) | `versions/macos` 等 | 配布ビルド・公証・GitHub Release |
 | [daily-release.yml](../../.github/workflows/daily-release.yml) | スケジュール | Sources 変更日の patch リリース PR |
 
@@ -26,9 +26,9 @@ UI や配布に触れた変更では、必要に応じて `bash Scripts/build.sh
 
 ## UI 変更の追加要件
 
-`PopoverView`、`SettingsView`、`AboutView` など表示を変える PR では、同じ差分で次も更新する。
+表示を変える PR では、同じ差分で次も更新する。
 
-- `ScreenshotRenderer.allScreens()` のフィクスチャ
+- `ScreenshotRenderer.screens` の画面（README 用も同じ仕組みで撮る）
 - [ui-preview.yml](../../.github/workflows/ui-preview.yml) の `ORDER` / `screen_title`
 - Point-Free VRT 参考画像（`SNAPSHOT_TESTING_RECORD=all swift test --filter MatchesReference`）
 

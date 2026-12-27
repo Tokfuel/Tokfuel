@@ -2,9 +2,7 @@ import Foundation
 import Testing
 @testable import TokfuelCore
 @testable import TokfuelSettings
-@testable import TokfuelClaude
 @testable import TokfuelCursor
-@testable import TokfuelCodex
 @testable import TokfuelBudget
 @testable import TokfuelAnalytics
 @testable import TokfuelStore
@@ -21,19 +19,19 @@ private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
 @MainActor
 struct BudgetLevelTests {
     @Test func 上限未設定なら常にOK() {
-        #expect(BudgetMonitor.level(spend: 999, limit: 0, warnPercent: 80) == .ok)
+        #expect(BudgetLevel(spend: 999, limit: 0, warnPercent: 80) == .ok)
     }
 
     @Test func しきい値未満はOK() {
-        #expect(BudgetMonitor.level(spend: 79.99, limit: 100, warnPercent: 80) == .ok)
+        #expect(BudgetLevel(spend: 79.99, limit: 100, warnPercent: 80) == .ok)
     }
 
     @Test func しきい値ちょうどで警告() {
-        #expect(BudgetMonitor.level(spend: 80, limit: 100, warnPercent: 80) == .warning)
+        #expect(BudgetLevel(spend: 80, limit: 100, warnPercent: 80) == .warning)
     }
 
     @Test func 上限ちょうどで超過() {
-        #expect(BudgetMonitor.level(spend: 100, limit: 100, warnPercent: 80) == .over)
+        #expect(BudgetLevel(spend: 100, limit: 100, warnPercent: 80) == .over)
     }
 
     @Test func レベルは順序比較できる() {
@@ -172,24 +170,8 @@ struct BudgetMessageTests {
 
 @MainActor
 struct BudgetPeriodTests {
-    @Test func 暦月の起点は月初() {
-        #expect(BudgetMonitor.periodStart(for: .calendarMonth, now: date(2026, 7, 28))
-                == "2026-07-01")
-    }
-
-    @Test func ローリング30日の起点は29日前() {
-        #expect(BudgetMonitor.periodStart(for: .rolling30, now: date(2026, 7, 30))
-                == "2026-07-01")
-    }
-
-    @Test func ローリング30日は月をまたぐ() {
-        #expect(BudgetMonitor.periodStart(for: .rolling30, now: date(2026, 7, 1))
-                == "2026-06-02")
-    }
-
-    @Test func 暦月の通知キーは年月() {
-        #expect(BudgetMonitor.periodKey(for: .calendarMonth, now: date(2026, 7, 28))
-                == "2026-07")
+    @Test func 月の通知キーは年月() {
+        #expect(BudgetMonitor.monthlyPeriodKey(now: date(2026, 7, 28)) == "2026-07")
     }
 
     @Test func 日次の通知キーはその日() {

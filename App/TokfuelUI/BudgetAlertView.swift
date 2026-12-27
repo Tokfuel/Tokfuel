@@ -3,9 +3,6 @@ import TokfuelBudget
 import TokfuelCore
 import TokfuelSettings
 import TokfuelStore
-import TokfuelAnalytics
-import TokfuelClaude
-import TokfuelCursor
 
 public struct BudgetAlertView: View {
     public let content: BudgetAlertContent
@@ -59,7 +56,9 @@ public struct BudgetAlertView: View {
                     .monospacedDigit()
                     .foregroundStyle(accent)
             }
-            MeterBar(fraction: content.ratio, color: accent)
+            ProgressView(value: content.ratio)
+                .tint(accent)
+                .accessibilityHidden(true)
         }
     }
 
@@ -68,7 +67,7 @@ public struct BudgetAlertView: View {
             Spacer()
             Button("閉じる", action: onClose)
                 .keyboardShortcut(.cancelAction)
-            Button("予算設定を開く", action: onOpenSettings)
+            Button("予算の設定を開く", action: onOpenSettings)
                 .keyboardShortcut(.defaultAction)
         }
     }

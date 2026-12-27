@@ -6,34 +6,9 @@ import UserNotifications
 @MainActor
 public enum BudgetMonitor {
 
-    public static func periodStart(for period: BudgetPeriod, now: Date = Date()) -> String {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = .current
-        switch period {
-        case .rolling30:
-            let start = cal.date(byAdding: .day, value: -29, to: now) ?? now
-            return LocalDay.string(from: start, calendar: cal)
-        case .calendarMonth:
-            let comps = cal.dateComponents([.year, .month], from: now)
-            let start = cal.date(from: comps) ?? now
-            return LocalDay.string(from: start, calendar: cal)
-        }
-    }
-
-    public static func periodKey(for period: BudgetPeriod, now: Date = Date()) -> String {
-        switch period {
-        case .calendarMonth:
-            return String(periodStart(for: period, now: now).prefix(7))
-        case .rolling30:
-            return "rolling"
-        }
-    }
-
-    public static func level(spend: Double, limit: Double, warnPercent: Int) -> BudgetLevel {
-        guard limit > 0 else { return .ok }
-        if spend >= limit { return .over }
-        if spend >= limit * Double(warnPercent) / 100 { return .warning }
-        return .ok
+    /// 月が替わったら知らせ直すための目印（`2026-07`）。
+    public static func monthlyPeriodKey(now: Date = Date()) -> String {
+        String(LocalDay.string(from: now).prefix(7))
     }
 
     public enum Kind: String, Sendable {

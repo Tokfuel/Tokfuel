@@ -4,16 +4,13 @@ import TokfuelCore
 import TokfuelSettings
 import TokfuelStore
 import TokfuelBudget
-import TokfuelAnalytics
-import TokfuelClaude
-import TokfuelCursor
 
 @MainActor
 public final class UpdateChecker: ObservableObject {
     public static let shared = UpdateChecker()
 
     public struct AvailableUpdate: Sendable {
-        let version: String     // 先頭の "v" を落とした表示用バージョン
+        public let version: String     // 先頭の "v" を落とした表示用バージョン
         let pageURL: URL        // リリースページ — その場差し替えできないときの導線
         let assetURL: URL
     }
@@ -24,8 +21,8 @@ public final class UpdateChecker: ObservableObject {
         case failed(String)
     }
 
-    @Published private(set) var available: AvailableUpdate?
-    @Published private(set) var phase: InstallPhase = .idle
+    @Published public private(set) var available: AvailableUpdate?
+    @Published public private(set) var phase: InstallPhase = .idle
 
     private(set) var installTarget: URL?
     public var installsInPlace: Bool { installTarget != nil }

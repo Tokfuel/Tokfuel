@@ -51,7 +51,7 @@ struct HomeJA: StaticPage {
         .horizontalAlignment(.leading)
 
         Section {
-            Image("/images/screenshot.png", description: "コスト・予算・モデル別内訳を示す Tokfuel のメニューバーポップオーバー")
+            Image("/images/screenshot.png", description: "1 週間のコストの推移とプロジェクト別の明細を示す Tokfuel の使用状況ウインドウ")
                 .resizable()
                 .cornerRadius(12)
                 .frame(maxWidth: 720)
@@ -68,10 +68,9 @@ struct HomeJA: StaticPage {
                     .fontWeight(.bold)
 
                 Text("""
-                Tokfuel は Claude Code・Codex CLI・Cursor が Mac 上に残すデータ \
-                （~/.claude/projects/、~/.codex/sessions/、Cursor のローカルデータ）を \
-                読むだけです。フックも追加セットアップも不要です。ソースは混ぜず、 \
-                ラベル付きで扱います。利用データもプロンプトも Mac の外に出しません。 \
+                Tokfuel は Claude Code、Codex、Cursor などが Mac 上に残す使用履歴を \
+                読むだけです。フックも追加セットアップも不要です。利用データも \
+                プロンプトも Mac の外に出しません。 \
                 数少ない通信（任意の為替レート、Cursor があるときの公開価格表・ \
                 ダッシュボード API、アップデート確認、配布ビルドの Crashlytics と \
                 同意時のみの Analytics）はプライバシーのページに列挙しています。

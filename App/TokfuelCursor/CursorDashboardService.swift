@@ -15,14 +15,15 @@ public enum CursorDashboardService {
     private static let pageSize = 200
     private static let cacheTTL: TimeInterval = 120
 
-    public struct Snapshot: Equatable {
+    public struct Snapshot: Equatable, Sendable {
         var daily: [String: Double]
         var byModel: [String: Double]
+        var entries: [UsageEntry] = []
     }
 
     /// 取得の結果。`Snapshot?` では潰れてしまう 2 つの失敗を分ける——呼び出し側
     /// がサインイン導線を出すかどうかを決められるようにする。
-    public enum FetchOutcome: Equatable {
+    public enum FetchOutcome: Equatable, Sendable {
         case success(Snapshot)
         case noCredentials
         case unauthorized
@@ -131,6 +132,7 @@ public enum CursorDashboardService {
     ) async -> FetchOutcome {
         var daily: [String: Double] = [:]
         var byModel: [String: Double] = [:]
+        var entries: [UsageEntry] = []
         var page = 1
         var seen = 0
         var reportedTotal: Int?
@@ -161,6 +163,10 @@ public enum CursorDashboardService {
             reportedTotal = events.totalCount
             for event in events.events {
                 guard event.usd > 0 else { continue }
+                entries.append(UsageEntry(
+                    timestamp: Date(timeIntervalSince1970: event.timestampMillis / 1_000),
+                    agent: .cursor, model: event.model ?? "モデル不明",
+                    tokens: event.tokens, reportedCost: event.usd))
                 if let date = dayString(fromTimestampMillis: event.timestampMillis) {
                     daily[date, default: 0] += event.usd
                 }
@@ -174,7 +180,7 @@ public enum CursorDashboardService {
             if events.events.count < pageSize { break }
             page += 1
         }
-        return .success(Snapshot(daily: daily, byModel: byModel))
+        return .success(Snapshot(daily: daily, byModel: byModel, entries: entries))
     }
 
     private static func requestBody(startMillis: Int64, endMillis: Int64, page: Int) -> Data? {
@@ -207,6 +213,7 @@ public enum CursorDashboardService {
         let usd: Double
         let model: String?
         let charge: Charge
+        var tokens = TokenUsage()
     }
 
     public struct ParsedPage: Equatable {
@@ -228,9 +235,18 @@ public enum CursorDashboardService {
                 timestampMillis: millis,
                 usd: charge.usd,
                 model: model,
-                charge: charge)
+                charge: charge,
+                tokens: tokens(row))
         }
         return ParsedPage(totalCount: total, events: events)
+    }
+
+    private static func tokens(_ event: [String: Any]) -> TokenUsage {
+        guard let usage = event["tokenUsage"] as? [String: Any] else { return TokenUsage() }
+        return TokenUsage(input: intValue(usage["inputTokens"]) ?? 0,
+                          cacheRead: intValue(usage["cacheReadTokens"]) ?? 0,
+                          cacheWrite: intValue(usage["cacheWriteTokens"]) ?? 0,
+                          output: intValue(usage["outputTokens"]) ?? 0)
     }
 
     /// 名目額が入るので、金額欄から先に読むと請求されない利用まで積み上がる。
