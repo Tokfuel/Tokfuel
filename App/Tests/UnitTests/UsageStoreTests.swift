@@ -67,33 +67,8 @@ struct UsageStoreTodayCostTests {
     @Test func 複数の二次ソースは合算される() {
         let store = UsageStore()
         let today = Self.dateString(Date())
-        store.driverDailyByID = ["cursor": [today: 1.0], "other": [today: 2.0]]
+        store.driverDailyByID = ["cursor": [today: 1.0], "codex": [today: 2.0]]
         #expect(store.todayCost == 3.0)
-    }
-
-    @Test func driverDailyは全ソース横断で日別合算する() {
-        let store = UsageStore()
-        store.driverDailyByID = [
-            "cursor": ["2026-01-01": 1.0, "2026-01-02": 2.0],
-            "other": ["2026-01-01": 3.0]
-        ]
-        #expect(store.driverDaily["2026-01-01"] == 4.0)
-        #expect(store.driverDaily["2026-01-02"] == 2.0)
-    }
-
-    @Test func driverBreakdownは今日ゼロのソースを出さない() {
-        let store = UsageStore()
-        store.driverDailyByID = ["cursor": ["2020-01-01": 5.0]]   // 今日ではない
-        #expect(store.driverBreakdown.isEmpty)
-    }
-
-    @Test func driverBreakdownは今日ぶんの内訳を返す() {
-        let store = UsageStoreTestFixtures.store()
-        let today = Self.dateString(Date())
-        store.driverDailyByID = ["cursor": [today: 3.1]]
-        #expect(store.driverBreakdown.count == 1)
-        #expect(store.driverBreakdown.first?.name == "Cursor")
-        #expect(store.driverBreakdown.first?.cost == 3.1)
     }
 
     /// 追従モードの入力。表示モードで合成する前の生の値をソース別に返す。
@@ -197,7 +172,7 @@ struct UsageStoreDegradedSourceTests {
 
     @Test func Claudeのみのモードでは出さない() {
         let settings = AppSettings(defaults: UserDefaults(suiteName: "degraded-\(UUID())")!)
-        settings.costSourceMode = .claudeOnly
+        settings.register([.claude])
         let store = UsageStoreTestFixtures.store(settings: settings, costDrivers: [CursorCostDriver()])
         store.applyDriverSnapshots([
             "cursor": CostSnapshot(daily: [:], byModel: [:],
@@ -206,19 +181,9 @@ struct UsageStoreDegradedSourceTests {
         #expect(store.degradedSourceWarnings.isEmpty)
     }
 
-    @Test func 劣化したソースは0円ではなく不明として並ぶ() {
-        // 0 円と「取れなかった」を同じ見た目にしない。
-        let caption = PopoverView.sideBySideCaption(
-            claudeCost: 12.34,
-            driverBreakdown: [],
-            unknownSources: ["Cursor"])
-        #expect(caption.contains("Cursor —"))
-        #expect(caption.contains("$0") == false)
-    }
-
     @Test func Cursorのみのモードで劣化したら金額を出さない() {
         let settings = AppSettings(defaults: UserDefaults(suiteName: "unavailable-\(UUID())")!)
-        settings.costSourceMode = .cursorOnly
+        settings.register([.cursor])
         let store = UsageStoreTestFixtures.store(settings: settings, costDrivers: [CursorCostDriver()])
         store.applyDriverSnapshots([
             "cursor": CostSnapshot(daily: [:], byModel: [:],
@@ -256,21 +221,21 @@ struct UsageStoreTopSessionTests {
                              lastUsed: "2026-07-30")
     }
 
-    private func store(mode: CostSourceMode) -> UsageStore {
+    private func store(_ providers: Set<UsageProvider> = UsageProvider.legacyDefaults) -> UsageStore {
         let settings = AppSettings(defaults: UserDefaults(suiteName: "top-sessions-\(UUID())")!)
-        settings.costSourceMode = mode
+        settings.register(providers)
         return UsageStoreTestFixtures.store(settings: settings)
     }
 
-    @Test func コスト降順にマージして上位3件だけ出す() {
-        let store = store(mode: .combined)
+    @Test func コスト降順にマージして上限の件数だけ出す() {
+        let store = self.store()
         let report = report([("s1", "claude-a", 18.0), ("s2", "claude-b", 4.0)])
         store.driverSessionsByID = ["cursor": [session("c1", "cursor-a", 11.0),
                                                session("c2", "cursor-b", 1.0)]]
 
-        let rows = store.topSessionRows(for: report)
+        let rows = store.topSessionRows(for: report, limit: 3)
         #expect(rows.map(\.title) == ["claude-a", "cursor-a", "claude-b"])
-        #expect(rows.map(\.source) == ["Claude", "Cursor", "Claude"])
+        #expect(rows.map(\.provider) == [.claude, .cursor, .claude])
         #expect(rows.map(\.isEstimated) == [false, true, false])
     }
 
@@ -278,33 +243,33 @@ struct UsageStoreTopSessionTests {
         let report = report([("s1", "claude-a", 4.0)])
         let sessions = ["cursor": [session("c1", "cursor-a", 11.0)]]
 
-        let claudeOnly = store(mode: .claudeOnly)
+        let claudeOnly = store([.claude])
         claudeOnly.driverSessionsByID = sessions
         #expect(claudeOnly.topSessionRows(for: report).map(\.title) == ["claude-a"])
 
-        let cursorOnly = store(mode: .cursorOnly)
+        let cursorOnly = store([.cursor])
         cursorOnly.driverSessionsByID = sessions
         #expect(cursorOnly.topSessionRows(for: report).map(\.title) == ["cursor-a"])
     }
 
     @Test func 二次ソースが空なら行は増えない() {
-        let store = store(mode: .combined)
+        let store = self.store()
         #expect(store.topSessionRows(for: report([("s1", "claude-a", 4.0)])).count == 1)
     }
 
     @Test func 両ソースとも空なら行が無くセクションは消える() {
-        #expect(store(mode: .combined).topSessionRows(for: report([])).isEmpty)
+        #expect(store().topSessionRows(for: report([])).isEmpty)
     }
 
     @Test func ゼロ円のセッションは並べない() {
-        let store = store(mode: .combined)
+        let store = self.store()
         store.driverSessionsByID = ["cursor": [session("c1", "cursor-zero", 0)]]
         #expect(store.topSessionRows(for: report([("s1", "claude-a", 4.0)])).map(\.title)
                 == ["claude-a"])
     }
 
     @Test func 同額でも並びが揺れない() {
-        let store = store(mode: .combined)
+        let store = self.store()
         let report = report([("s1", "claude-a", 5.0)])
         store.driverSessionsByID = ["cursor": [session("c1", "cursor-a", 5.0)]]
 

@@ -47,6 +47,7 @@ public struct SettingsView: View {
     public var body: some View {
         Form {
             generalSection
+            providerSection
             menuBarSection
             budgetSection
             privacySection
@@ -72,22 +73,37 @@ public struct SettingsView: View {
             }
             .pickerStyle(.segmented)
             .frame(width: 180)
-            Picker("コストのソース", selection: $settings.costSourceMode) {
-                ForEach(settings.availableCostSourceModes) { Text($0.label).tag($0) }
-            }
-            Picker("モデル別の出し方", selection: $settings.costModelBreakdownMode) {
-                ForEach(CostModelBreakdownMode.allCases) { Text($0.label).tag($0) }
-            }
             Picker("週の始まり", selection: $settings.weekStart) {
                 ForEach(WeekStart.allCases) { Text($0.label).tag($0) }
             }
         } header: {
             Text("一般")
         } footer: {
-            Text("外観はポップオーバー、設定、About に効きます。「システム」は macOS の外観に追従します。コストのソースはポップオーバーとメニューバーの両方に効きます。並べて表示でも予算ゲージは合算です。「週の始まり」は推移の「今週」に効きます。")
+            Text("外観はポップオーバー、設定、About に効きます。「システム」は macOS の外観に追従します。「週の始まり」は推移の「今週」に効きます。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    private var providerSection: some View {
+        Section {
+            ForEach(UsageProvider.allCases) { provider in
+                Toggle(isOn: settings.binding(for: provider)) {
+                    Text(provider.displayName)
+                    Text(provider.readsDescription)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .disabled(settings.enabledProviders == [provider])
+            }
+        } header: {
+            Text("プロバイダ")
+        } footer: {
+            Text("オフにしたプロバイダのデータは読みません。使用量の画面、メニューバー、予算のすべてから外れます。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .disabled(settings.providerRegistration == .pending)
     }
 
     @ViewBuilder
@@ -119,6 +135,7 @@ public struct SettingsView: View {
                 || settings.menuBarShowsRemaining {
                 Toggle("予算までの残りを表示", isOn: $settings.menuBarShowsRemaining)
             }
+            Toggle("金額をプロバイダ別に並べる", isOn: $settings.menuBarShowsSources)
             Toggle(isOn: $settings.adaptiveRefreshEnabled) {
                 Text("使用中は更新を速める")
                 Text("金額が動いている間だけ 1 分間隔で更新し、5 分動かなければ 10 分間隔へ戻します")

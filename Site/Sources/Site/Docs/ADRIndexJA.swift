@@ -27,6 +27,9 @@ struct ADRIndexJA: StaticPage {
                 ListItem {
                     Text("0002 — SPM を UI / Store / sources のレイヤーで分割する · Proposed · Issue #109")
                 }
+                ListItem {
+                    Text("0003 — 集計するプロバイダをユーザーに登録してもらう · Proposed · Issue #169")
+                }
             }
 
             // MARK: ADR-0001

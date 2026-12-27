@@ -1,24 +1,25 @@
 # Tokfuel プライバシーポリシー
 
-*最終更新: 2026-07-31*
+*最終更新: 2026-12-27*
 
 このポリシーは、macOS アプリ Tokfuel がどのデータを読み取り、保存し、送信するかを説明します。Tokfuel の利用者と App Store 審査に向けた文書です。
 
 ## 要約
 
-Tokfuel は個人アカウントを持たず、プロンプトやローカルの transcript を送信しません。Claude Code / Cursor / Codex から読み取った利用データは、原則として Mac の中にとどまります。配布ビルドでは、クラッシュレポートを Firebase Crashlytics へ送ります。利用状況アナリティクス（Firebase Analytics）は、設定で明示的に許可した場合だけ送ります。そのほか、為替レート、GitHub Releases への更新確認、Cursor 利用時の価格表とダッシュボード利用量など、限定的で開示済みの通信があります。
+Tokfuel は個人アカウントを持たず、プロンプトやローカルの transcript を送信しません。登録したプロバイダ（Claude Code、Codex、Cursor、OpenCode、GitHub Copilot、Grok Build、Pi）から読み取った利用データは、原則として Mac の中にとどまります。配布ビルドでは、クラッシュレポートを Firebase Crashlytics へ送ります。利用状況アナリティクス（Firebase Analytics）は、設定で明示的に許可した場合だけ送ります。そのほか、為替レート、GitHub Releases への更新確認、Cursor 利用時の価格表とダッシュボード利用量など、限定的で開示済みの通信があります。
 
 ## アプリがローカルで読み取るデータ
 
-Claude Code の利用状況を可視化するため、Tokfuel は Claude Code がすでに Mac 上に書き出しているファイルを読み取ります。
+利用状況を可視化するため、Tokfuel は各ツールがすでに Mac 上に書き出しているファイルを読み取ります。新規インストールでは、初回の画面でプロバイダを登録するまで何も読み取りません。登録しなかったプロバイダのデータは読み取りません。登録画面では、選択肢を示すために各ツールのデータの有無だけを確認します。
 
 - **transcript**（`~/.claude/projects/` 以下）：Claude Code のコスト、プロンプト数、セッション数の算出に端末上で使います。
 - **Cursor のローカルトークンデータベース**（`~/Library/Application Support/Cursor/User/globalStorage/state.vscdb`、Cursor 導入時のみ）：Cursor のコスト見積りに使います。このファイルは端末上でのみ読み取ります。認証トークンと日付範囲が外部に送信されるケースは下記のみです。
-- **Codex CLI のセッションログ**（`~/.codex/sessions/` 以下、存在する場合）：同梱の retok スクリプト経由で端末上でのみ読み取り、セッション数・トークン数に加えて Codex のコストを見積ります。Claude の合計には合算せず、別建ての見積りとして扱います。
+- **Codex CLI のセッションログ**（`~/.codex/sessions/` 以下、存在する場合）：同梱の retok スクリプト経由で端末上でのみ読み取り、セッション数・トークン数に加えて Codex のコストを見積ります。
+- **OpenCode のデータベース**（`~/.local/share/opencode/`）、**GitHub Copilot**（`~/.copilot/session-state/`）、**Grok Build**（`~/.grok/sessions/`）、**Pi**（`~/.pi/agent/sessions/`）**のセッション履歴**：登録した場合のみ、モデル名、トークン数、記録済みの金額を端末上で取り出します。
 
 処理はすべて端末上で行います。集計結果や設定、通知の状態といった派生データは `~/Library/Application Support/Tokfuel/` とアプリのユーザーデフォルトにのみ保存し、Firebase へ送る対象にはしません。
 
-現時点で Tokfuel が読み取るのは Claude Code、Cursor、Codex のローカルファイルです。将来のバージョンで他の AI コーディングツールへの対応を追加する場合も、同様にそれらのローカルファイルを端末上でのみ処理し、対応時にはこのポリシーを更新して対象ツールを明記します。
+現時点で Tokfuel が読み取るのは、上に挙げたツールのローカルファイルです。将来のバージョンで他の AI コーディングツールへの対応を追加する場合も、同様にそれらのローカルファイルを端末上でのみ処理し、対応時にはこのポリシーを更新して対象ツールを明記します。
 
 ## 通信
 

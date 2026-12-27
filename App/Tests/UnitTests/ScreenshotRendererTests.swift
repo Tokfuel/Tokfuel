@@ -69,12 +69,17 @@ struct ScreenshotFixtureTests {
 
     @Test func 今日のコストが引ける() {
         let store = ScreenshotRenderer.fixtureStore()
-        #expect(store.todayCost(forSource: CostSourceMode.claudeSourceID)
+        #expect(store.todayCost(forSource: UsageProvider.claude.id)
                 == ScreenshotRenderer.dailyCosts.last)
-        #expect(store.todayCost(forSource: CostSourceMode.cursorSourceID)
+        #expect(store.todayCost(forSource: UsageProvider.cursor.id)
                 == ScreenshotRenderer.cursorTodayCost)
         #expect(store.todayCost == (ScreenshotRenderer.dailyCosts.last ?? 0)
-                + ScreenshotRenderer.cursorTodayCost)
+                + ScreenshotRenderer.cursorTodayCost + (ScreenshotRenderer.codexCosts.last ?? 0))
+    }
+
+    @Test func Codexのモデル別の合計は日別の合計に一致する() {
+        #expect(abs(ScreenshotRenderer.codexCosts.reduce(0, +)
+                    - ScreenshotRenderer.codexModelCosts.values.reduce(0, +)) < 0.0001)
     }
 
     @Test func Cursorのモデル別内訳は今日のコストに一致する() {
@@ -87,16 +92,11 @@ struct ScreenshotFixtureTests {
         let store = ScreenshotRenderer.sessionsFixtureStore()
         #expect(store.driverSessionsByID["cursor"]?.count == 2)
 
-        let settings = AppSettings.shared
-        let previous = settings.costSourceMode
-        settings.costSourceMode = .sideBySide
-        defer { settings.costSourceMode = previous }
-
         let report = ScreenshotRenderer.fixtureReport(
             topSessions: ScreenshotRenderer.claudeTopSessions)
         let rows = store.topSessionRows(for: report)
-        #expect(rows.count == UsageStore.topSessionLimit)
-        #expect(Set(rows.map(\.source)) == ["Claude", "Cursor"])
+        #expect(rows.count == 4)
+        #expect(Set(rows.map(\.provider)) == [.claude, .cursor])
         #expect(rows.contains { $0.isEstimated })
     }
 
@@ -122,7 +122,7 @@ struct ScreenshotFixtureTests {
     }
 
     @Test func 日次予算は超過しない() {
-        let today = ScreenshotRenderer.dailyCosts.last ?? 0
+        let today = ScreenshotRenderer.fixtureStore().todayCost
         #expect(BudgetMonitor.level(spend: today,
                                     limit: ScreenshotRenderer.dailyBudgetLimit,
                                     warnPercent: 80) == .ok)

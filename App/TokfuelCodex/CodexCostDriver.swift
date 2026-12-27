@@ -5,8 +5,7 @@ import TokfuelClaude
 /// retok は `--provider claude` に絞っているため Codex 分を二重計上しない。
 /// Codex 分はこの driver が `--provider codex` で別プロセス実行して取る。
 public struct CodexCostDriver {
-    public let id = "codex"
-    public let displayName = "Codex"
+    public let provider = UsageProvider.codex
 
     public init() {}
 
@@ -29,7 +28,9 @@ extension CodexCostDriver: CostDriver {
         let daily = report.daily
             .filter { $0.key >= from && $0.key <= to }
             .mapValues { $0.cost }
-        return CostSnapshot(daily: daily, byModel: [:])
+        return CostSnapshot(daily: daily,
+                            byModel: report.perModel.mapValues(\.cost),
+                            tokensByModel: report.perModel.mapValues(\.tokens))
     }
 
     /// retok の `--days` は「reference からの遡り日数」なので、from を含めるために必要な日数に

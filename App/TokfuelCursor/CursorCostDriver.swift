@@ -5,8 +5,7 @@ import TokfuelCore
 /// ダッシュボード API が無いとローカル DB の tokenCount はほぼ 0 のままなので、今日の使用が常に $0 になる。
 /// フォールバック時は health を degraded にし、「使っていない」と「取れていない」を UI が書き分けられるようにする。
 public struct CursorCostDriver {
-    public let id = "cursor"
-    public let displayName = "Cursor"
+    public let provider = UsageProvider.cursor
     public let stateDBURL: URL
 
     public typealias DashboardFetch = @Sendable (

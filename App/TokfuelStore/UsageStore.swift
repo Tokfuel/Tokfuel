@@ -51,15 +51,17 @@ public final class UsageStore: ObservableObject {
             }
         }
     }
-    private let settings: AppSettings
+    let settings: AppSettings
     private let defaults: UserDefaults
-    private let costDrivers: [any CostDriver]
+    let costDrivers: [any CostDriver]
 
     /// private にしていないのは、表示モデルのテストから直接注入できるようにするため。
     /// （extension は保持型プロパティを持てないので、この 2 つだけ本体に残る）。
     @Published public var driverDailyByID: [String: [String: Double]] = [:]
 
     @Published public var driverModelByID: [String: [String: Double]] = [:]
+
+    @Published public var driverTokensByID: [String: [String: TokenUsage]] = [:]
 
     @Published public var driverHealthByID: [String: CostSnapshot.Health] = [:]
 
@@ -117,22 +119,14 @@ public final class UsageStore: ObservableObject {
             #endif
             return Self.displayedSpend(
                 bySource: reportedBudgetSpendBySource,
-                mode: settings.costSourceMode)
+                enabled: settings.enabledProviders)
         }
         set {
-            setBudgetSpend(bySource: [CostSourceMode.claudeSourceID: newValue])
+            setBudgetSpend(bySource: [UsageProvider.claude.id: newValue])
         }
     }
 
     public func budgetSpend(forSource id: String) -> Double { reportedBudgetSpendBySource[id] ?? 0 }
-
-    public var claudeBudgetSpend: Double { budgetSpend(forSource: CostSourceMode.claudeSourceID) }
-
-    public var secondaryBudgetSpend: Double {
-        reportedBudgetSpendBySource
-            .filter { $0.key != CostSourceMode.claudeSourceID }
-            .values.reduce(0, +)
-    }
 
     public func setBudgetSpend(bySource: [String: Double]) {
         if reportedBudgetSpendBySource != bySource { reportedBudgetSpendBySource = bySource }
@@ -187,7 +181,7 @@ public final class UsageStore: ObservableObject {
             shape: settings.menuBarGaugeShape,
             showsRemaining: settings.menuBarShowsRemaining,
             showsIcon: settings.menuBarShowsIcon,
-            costSourceMode: settings.costSourceMode,
+            showsSources: settings.menuBarShowsSources,
             prompts: today.prompts,
             gauge: MenuBarReadout.gauge(
                 basis: settings.menuBarPercentBasis,
@@ -196,11 +190,8 @@ public final class UsageStore: ObservableObject {
                 dailyAverage: dailyAverage30, activeDays: activeDaysInPeriod),
             dailyLimit: dailyLimitUSD,
             monthlyLimit: monthlyLimitUSD,
-            cursorUnavailable: !degradedSourceWarnings.isEmpty,
-            todayClaude: todayCost(forSource: CostSourceMode.claudeSourceID),
-            todayCursor: secondaryTodayCost,
-            monthClaude: claudeBudgetSpend,
-            monthCursor: secondaryBudgetSpend,
+            sources: menuBarSources,
+            isUnavailable: todayCostUnavailable,
             todayLevel: dailyBudgetLevel,
             monthLevel: budgetLevel,
             isFollowing: isFollowing)
@@ -210,7 +201,7 @@ public final class UsageStore: ObservableObject {
     /// 劣化中の 0 は「取れなかった」なのでキーごと落とす。復旧時の 0 → 実額を増加と読むと誤発火する。
     public var todayCostBySource: [String: Double] {
         let today = Self.dateString(Date())
-        var byID = [CostSourceMode.claudeSourceID: report?.cost(on: today) ?? 0]
+        var byID = [UsageProvider.claude.id: report?.cost(on: today) ?? 0]
         for (id, byDate) in driverDailyByID {
             if case .degraded = driverHealthByID[id] { continue }
             byID[id] = byDate[today] ?? 0
@@ -239,31 +230,37 @@ public final class UsageStore: ObservableObject {
         }
     }
 
+    /// 新規ユーザーがプロバイダを登録するまでは、どのソースも読まない。
+    private var isWaitingForRegistration: Bool { settings.providerRegistration == .pending }
+
+    /// 進行中の読み込みは古い選択に基づくので、`reload()` と違って完了を待たずに始め直す。
+    public func reloadForProviderChange() {
+        isLoading = false
+        reload()
+    }
+
     public func reload() {
-        guard !isLoading else { return }
+        guard !isLoading, !isWaitingForRegistration else { return }
         isLoading = true
         reloadReport()
         reloadBudget()
         // 間に合わなくてもよい — 取れれば次回以降の CursorPricing.cost() から新しい表を使う。
-        Task { await CursorPricingService.refreshIfNeeded() }
+        if settings.isEnabled(.cursor) {
+            Task { await CursorPricingService.refreshIfNeeded() }
+        }
         rescanTranscripts()
     }
 
     /// 今日を含む短い窓だけを取り直し、32 日集計と表示窓の再解析は回さない。
     /// python3 のサブプロセスを走らせるので、走査日数は 1 日に絞る。
     public func reloadToday() {
+        guard !isWaitingForRegistration else { return }
         let lang = settings.language.resolved
-        let claudeDir = settings.claudeDirectoryURL
-        let isDefault = claudeDir.standardizedFileURL.path
-            == URL(fileURLWithPath: AppSettings.defaultClaudeDirectory).standardizedFileURL.path
-        let projectsOverride = isDefault ? nil : claudeDir.appendingPathComponent("projects")
         let today = Self.dateString(Date())
         let generation = reportGeneration
         todayTask?.cancel()
         todayTask = Task {
-            async let retokTask = RetokService.run(
-                days: 1, lang: lang, projectsDir: projectsOverride, provider: "claude"
-            )
+            async let retokTask = self.fetchClaudeReport(days: 1, lang: lang)
             async let driverTask = self.fetchDriverSnapshots(from: today, to: today)
 
             let short = try? await retokTask
@@ -286,11 +283,23 @@ public final class UsageStore: ObservableObject {
         rescanTranscripts()
     }
 
+    private func fetchClaudeReport(days: Int, lang: String) async throws -> RetokReport {
+        guard settings.isEnabled(.claude) else { return .empty(periodDays: days) }
+        let claudeDir = settings.claudeDirectoryURL
+        let isDefault = claudeDir.standardizedFileURL.path
+            == URL(fileURLWithPath: AppSettings.defaultClaudeDirectory).standardizedFileURL.path
+        return try await RetokService.run(
+            days: days, lang: lang,
+            projectsDir: isDefault ? nil : claudeDir.appendingPathComponent("projects"),
+            provider: "claude")
+    }
+
     private func rescanTranscripts() {
         let projectsDir = settings.claudeDirectoryURL.appendingPathComponent("projects")
         transcriptTask?.cancel()
+        let readsClaude = settings.isEnabled(.claude)
         transcriptTask = Task.detached(priority: .userInitiated) {
-            let daily = TranscriptScanner.scan(projectsDir: projectsDir)
+            let daily = readsClaude ? TranscriptScanner.scan(projectsDir: projectsDir) : []
             guard !Task.isCancelled else { return }
             await MainActor.run { [weak self] in
                 guard let self else { return }
@@ -302,21 +311,19 @@ public final class UsageStore: ObservableObject {
     }
 
     public func reloadReport() {
+        guard !isWaitingForRegistration else { return }
         let period = reportPeriod
         let weekStart = settings.weekStart
         let window = Self.reportWindow(period: period, weekStart: weekStart)
         let days = window.days
         let lang = settings.language.resolved
-        let claudeDir = settings.claudeDirectoryURL
-        let isDefault = claudeDir.standardizedFileURL.path
-            == URL(fileURLWithPath: AppSettings.defaultClaudeDirectory).standardizedFileURL.path
-        let projectsOverride = isDefault ? nil : claudeDir.appendingPathComponent("projects")
+        let readsClaude = settings.isEnabled(.claude)
         reportGeneration += 1
         let generation = reportGeneration
         reportTask?.cancel()
         isReportLoading = true
-        let cacheKeyPath = claudeDir.standardizedFileURL.path
-        if let cached = ReportCache.shared.load(
+        let cacheKeyPath = settings.claudeDirectoryURL.standardizedFileURL.path
+        if readsClaude, let cached = ReportCache.shared.load(
             period: period, weekStart: weekStart, days: days,
             lang: lang, projectsPath: cacheKeyPath
         ) {
@@ -325,9 +332,7 @@ public final class UsageStore: ObservableObject {
         let from = window.start
         let to = Self.dateString(Date())
         reportTask = Task {
-            async let retokTask = RetokService.run(
-                days: days, lang: lang, projectsDir: projectsOverride, provider: "claude"
-            )
+            async let retokTask = self.fetchClaudeReport(days: days, lang: lang)
             async let driverTask = self.fetchDriverSnapshots(from: from, to: to)
             async let sessionTask = self.fetchDriverSessions(from: from, to: to)
 
@@ -335,9 +340,11 @@ public final class UsageStore: ObservableObject {
                 let r = try await retokTask
                 guard !Task.isCancelled, generation == self.reportGeneration else { return }
                 self.report = r
-                ReportCache.shared.save(
-                    r, period: period, weekStart: weekStart, days: days,
-                    lang: lang, projectsPath: cacheKeyPath)
+                if readsClaude {
+                    ReportCache.shared.save(
+                        r, period: period, weekStart: weekStart, days: days,
+                        lang: lang, projectsPath: cacheKeyPath)
+                }
                 self.retokError = nil
             } catch is CancellationError {
                 return
@@ -366,6 +373,7 @@ public final class UsageStore: ObservableObject {
         budgetGeneration += 1
         let generation = budgetGeneration
         budgetTask?.cancel()
+        guard !isWaitingForRegistration else { return }
         guard settings.budgetLimit > 0
                 || settings.menuBarMetric.showsMonthlyCost
                 || settings.menuBarNeedsDailyAverage else {
@@ -375,16 +383,10 @@ public final class UsageStore: ObservableObject {
             return
         }
         let period = settings.effectiveBudgetPeriod
-        let claudeDir = settings.claudeDirectoryURL
-        let isDefault = claudeDir.standardizedFileURL.path
-            == URL(fileURLWithPath: AppSettings.defaultClaudeDirectory).standardizedFileURL.path
-        let projectsOverride = isDefault ? nil : claudeDir.appendingPathComponent("projects")
         let start = BudgetMonitor.periodStart(for: period)
         let today = Self.dateString(Date())
         budgetTask = Task {
-            async let retokTask = RetokService.run(
-                days: 32, lang: "en", projectsDir: projectsOverride, provider: "claude"
-            )
+            async let retokTask = self.fetchClaudeReport(days: 32, lang: "en")
             async let driverTask = self.fetchDriverSnapshots(from: start, to: today)
 
             // retok が失敗しても（python3 なし等）二次ソースの結果は捨てない（CLAUDE.md ルール 4）。
@@ -396,7 +398,7 @@ public final class UsageStore: ObservableObject {
                 .filter { $0.key >= start }
                 .values.reduce(0) { $0 + $1.cost } ?? 0
             let driverSnapshots = await driverTask
-            var spendBySource = [CostSourceMode.claudeSourceID: claudeSpend]
+            var spendBySource = [UsageProvider.claude.id: claudeSpend]
             for (id, snapshot) in driverSnapshots {
                 spendBySource[id] = snapshot.daily.values.reduce(0, +)
             }
@@ -469,348 +471,18 @@ public final class UsageStore: ObservableObject {
 
     public func todayCost(forSource id: String) -> Double { todayCostBySource[id] ?? 0 }
 
-    public var secondaryTodayCost: Double {
-        driverDaily[Self.dateString(Date())] ?? 0
-    }
-
     public var todayCost: Double {
         #if DEBUG
         if let override = DebugSettings.shared.today { return override }
         #endif
-        return Self.displayedSpend(bySource: todayCostBySource, mode: settings.costSourceMode)
+        return Self.displayedSpend(bySource: todayCostBySource, enabled: settings.enabledProviders)
     }
 
     public nonisolated static func displayedSpend(
-        bySource: [String: Double], mode: CostSourceMode
+        bySource: [String: Double], enabled: Set<UsageProvider>
     ) -> Double {
-        bySource.reduce(0) { $0 + (mode.includes(sourceID: $1.key) ? $1.value : 0) }
+        enabled.reduce(0) { $0 + (bySource[$1.id] ?? 0) }
     }
 
 }
 
-
-extension UsageStore {
-    /// internalなのは、フォールバック時に古いモデル別を残さないことをテストするため。
-    public func applyDriverSnapshots(_ snapshots: [String: CostSnapshot]) {
-        driverDailyByID = snapshots.mapValues(\.daily)
-        driverModelByID = snapshots.mapValues(\.byModel)
-        driverHealthByID = snapshots.mapValues(\.health)
-    }
-
-    public func applyDriverSessions(_ sessions: [String: [CostSnapshot.Session]]) {
-        driverSessionsByID = sessions
-    }
-
-    /// 劣化した二次ソース 1 件ぶんの注意書き。金額の 0 を「使っていない」と誤読させないため、
-    /// UI はこれをそのまま金額の近くに出す。
-    public struct SourceWarning: Identifiable, Equatable {
-        public let id: String
-        public let name: String
-        public let message: String
-        public let signInBundleID: String?
-
-        public init(id: String, name: String, message: String, signInBundleID: String?) {
-            self.id = id
-            self.name = name
-            self.message = message
-            self.signInBundleID = signInBundleID
-        }
-    }
-
-    /// 劣化警告と「金額が取れていない」の判定は、この集合だけを見る。
-    public var displayedDrivers: [any CostDriver] {
-        let mode = settings.costSourceMode
-        return costDrivers.filter { mode.includes(sourceID: $0.id) }
-    }
-
-    private func isDegraded(_ id: String) -> Bool {
-        if case .degraded = driverHealthByID[id] { return true }
-        return false
-    }
-
-    /// 表示対象の二次ソースが全滅していると、ヒーローの 0 円は情報ではなく誤情報なので、
-    /// 金額の代わりに「—」を出すために使う。Claude を含むモードでは扱わない
-    /// ——retok の失敗はフッターのエラー行が伝えるため。
-    public var todayCostUnavailable: Bool {
-        guard !settings.costSourceMode.includes(sourceID: CostSourceMode.claudeSourceID)
-        else { return false }
-        let displayed = displayedDrivers
-        guard !displayed.isEmpty else { return false }
-        return displayed.allSatisfy { isDegraded($0.id) }
-    }
-
-    /// 金額が取れなかった二次ソースの表示名。0 円として並べる代わりに「—」で出すために使う。
-    public var unknownSourceNames: [String] {
-        degradedSourceWarnings.map(\.name)
-    }
-
-    /// 取得が劣化している二次ソースの注意書き。表示対象に入っているドライバのぶんだけ出す
-    /// ——合計に含めていないソース（「Claude のみ」での Cursor など）の注意書きは、
-    /// 見ていない数字の話にしかならない。
-    public var degradedSourceWarnings: [SourceWarning] {
-        displayedDrivers.compactMap { driver in
-            guard case .degraded(let reason) = driverHealthByID[driver.id] else { return nil }
-            return SourceWarning(
-                id: driver.id,
-                name: driver.displayName,
-                message: reason.message,
-                signInBundleID: reason.isRecoverableBySignIn ? driver.signInBundleID : nil)
-        }
-    }
-
-    /// インスタンスプロパティなので、これも static ではなくインスタンス側に置く。
-    public var secondarySourceNames: [String: String] {
-        Dictionary(uniqueKeysWithValues: costDrivers.map { ($0.id, $0.displayName) })
-    }
-
-    private func driverCost(id: String, on date: String) -> Double {
-        driverDailyByID[id]?[date] ?? 0
-    }
-
-    public var driverDaily: [String: Double] {
-        var merged: [String: Double] = [:]
-        for byDate in driverDailyByID.values {
-            for (date, cost) in byDate { merged[date, default: 0] += cost }
-        }
-        return merged
-    }
-
-    /// ソースは出さない（ヒーローの内訳キャプションは $0 も明示するため合算値を直接使う）。
-    public var driverBreakdown: [(name: String, cost: Double)] {
-        let today = Self.dateString(Date())
-        return costDrivers.compactMap { driver in
-            let cost = driverCost(id: driver.id, on: today)
-            return cost > 0 ? (driver.displayName, cost) : nil
-        }
-    }
-
-    private func fetchDriverSnapshots(from: String, to: String) async -> [String: CostSnapshot] {
-        var byID: [String: CostSnapshot] = [:]
-        for driver in costDrivers where driver.isAvailable {
-            byID[driver.id] = await driver.snapshot(from: from, to: to)
-        }
-        return byID
-    }
-
-    private func fetchDriverSessions(
-        from: String, to: String
-    ) async -> [String: [CostSnapshot.Session]] {
-        var byID: [String: [CostSnapshot.Session]] = [:]
-        for driver in costDrivers where driver.isAvailable {
-            let sessions = await driver.sessions(from: from, to: to)
-            if !sessions.isEmpty { byID[driver.id] = sessions }
-        }
-        return byID
-    }
-
-
-    public struct ChartRow: Identifiable {
-        public let date: String
-        public let source: String
-        public let cost: Double
-        public var id: String { date + source }
-
-        public init(date: String, source: String, cost: Double) {
-            self.date = date
-            self.source = source
-            self.cost = cost
-        }
-    }
-
-    public static let claudeSourceLabel = "Claude"
-
-    /// コストが 0 の行は積まない（積み上げバーに幅 0 の区切りが入るのを避ける）。
-    public func chartRows(for report: RetokReport) -> [ChartRow] {
-        let mode = settings.costSourceMode
-        var claudeByDate: [String: Double] = [:]
-        for day in report.dailySorted { claudeByDate[day.date] = day.cost }
-        let from = Self.reportWindowStart(days: report.periodDays)
-        let showsClaude = mode.includes(sourceID: CostSourceMode.claudeSourceID)
-        var dates = Set<String>()
-        if showsClaude {
-            dates.formUnion(claudeByDate.keys.filter { $0 >= from })
-        }
-        for (id, byDate) in driverDailyByID where mode.includes(sourceID: id) {
-            dates.formUnion(byDate.keys.filter { $0 >= from })
-        }
-        let driverNames = secondarySourceNames
-        return dates.sorted().flatMap { date -> [ChartRow] in
-            var rows: [ChartRow] = []
-            if showsClaude, let claude = claudeByDate[date], claude > 0 {
-                rows.append(ChartRow(date: date, source: Self.claudeSourceLabel, cost: claude))
-            }
-            for (id, byDate) in driverDailyByID where mode.includes(sourceID: id) {
-                guard date >= from, let cost = byDate[date], cost > 0 else { continue }
-                rows.append(ChartRow(date: date, source: driverNames[id] ?? id, cost: cost))
-            }
-            return rows
-        }
-    }
-
-    public struct CumulativePoint: Identifiable {
-        public let date: String
-        public let total: Double
-        public var id: String { date }
-
-        public init(date: String, total: Double) {
-            self.date = date
-            self.total = total
-        }
-    }
-
-    /// 表示窓の全日付（古い順）。累積線の X 軸はカテゴリなので、コストの無い日を落とすと
-    /// 日付が詰まって傾き＝ペースが歪む。この列で全日を点として埋める。
-    public nonisolated static func windowDates(days: Int, endingOn end: Date = Date()) -> [String] {
-        let cal = Calendar.current
-        return (0..<days).reversed().compactMap { offset in
-            cal.date(byAdding: .day, value: -offset, to: end).map(dateString)
-        }
-    }
-
-    public nonisolated static func cumulativeRows(from rows: [ChartRow],
-                                           over dates: [String]) -> [CumulativePoint] {
-        var byDate: [String: Double] = [:]
-        for row in rows { byDate[row.date, default: 0] += row.cost }
-        var running = 0.0
-        return dates.map { date in
-            running += byDate[date] ?? 0
-            return CumulativePoint(date: date, total: running)
-        }
-    }
-
-    public nonisolated static func monthEndProjection(
-        spend: Double, now: Date = Date(), calendar: Calendar = .current
-    ) -> Double? {
-        guard spend > 0,
-              let daysInMonth = calendar.range(of: .day, in: .month, for: now)?.count
-        else { return nil }
-        return spend / Double(calendar.component(.day, from: now)) * Double(daysInMonth)
-    }
-
-    public enum BudgetChartAnnotation {
-        /// 予算窓と表示窓が一致している — 上限の参照線が引ける。
-        case referenceLine(limit: Double)
-        /// 暦月予算 — 窓はローリング表示と一致しないが、月末着地の予測なら窓に依存しない。
-        case monthEndProjection(amount: Double)
-    }
-
-    public var cumulativeBudgetAnnotation: BudgetChartAnnotation? {
-        guard settings.budgetLimit > 0 else { return nil }
-        switch settings.budgetPeriod {
-        case .rolling30:
-            // チャート側にローリング 30 日窓は無いので、上限の参照線は出さない。
-            return nil
-        case .calendarMonth:
-            // 予算窓と表示窓が初めて一致する組 — 上限の参照線を引ける。
-            if reportPeriod == .thisMonth {
-                return .referenceLine(limit: settings.budgetLimitUSD)
-            }
-            return Self.monthEndProjection(spend: budgetSpend)
-                .map { .monthEndProjection(amount: $0) }
-        }
-    }
-
-
-    public struct ModelCostRow: Identifiable {
-        public let source: String?
-        public let model: String
-        public let cost: Double
-        public var id: String { "\(source ?? "all")|\(model)" }
-
-        public init(source: String?, model: String, cost: Double) {
-            self.source = source
-            self.model = model
-            self.cost = cost
-        }
-    }
-
-    public var cursorModelCosts: [(model: String, cost: Double)] {
-        (driverModelByID["cursor"] ?? [:])
-            .filter { $0.value > 0 }
-            .sorted { $0.value > $1.value }
-            .map { ($0.key, $0.value) }
-    }
-
-    public func periodTotalCost(for report: RetokReport) -> Double {
-        let from = Self.reportWindowStart(days: report.periodDays)
-        var bySource = [
-            CostSourceMode.claudeSourceID: report.daily
-                .filter { $0.key >= from }
-                .values.reduce(0) { $0 + $1.cost }
-        ]
-        for (id, byDate) in driverDailyByID {
-            bySource[id] = byDate.filter { $0.key >= from }.values.reduce(0, +)
-        }
-        return Self.displayedSpend(bySource: bySource, mode: settings.costSourceMode)
-    }
-
-    public func modelCostRows(for report: RetokReport) -> [ModelCostRow] {
-        let mode = settings.costSourceMode
-        let breakdown = settings.costModelBreakdownMode
-        let claude: [(String, Double)] = mode.includes(sourceID: CostSourceMode.claudeSourceID)
-            ? report.modelsSorted.map { ($0.model, $0.usage.cost) }.filter { $0.1 > 0 }
-            : []
-        // Codex はモデル別内訳を持たないので、「Codex のみ」ではこのセクションが空になる。
-        let cursor: [(String, Double)] = mode.includes(sourceID: CostSourceMode.cursorSourceID)
-            ? cursorModelCosts : []
-
-        switch breakdown {
-        case .combined:
-            var merged: [String: Double] = [:]
-            for (m, c) in claude { merged[m, default: 0] += c }
-            for (m, c) in cursor { merged[m, default: 0] += c }
-            return merged.sorted { $0.value > $1.value }
-                .map { ModelCostRow(source: nil, model: $0.key, cost: $0.value) }
-        case .separated:
-            var rows: [ModelCostRow] = []
-            rows += claude.map { ModelCostRow(source: Self.claudeSourceLabel, model: $0.0, cost: $0.1) }
-            rows += cursor.map { ModelCostRow(source: "Cursor", model: $0.0, cost: $0.1) }
-            return rows
-        }
-    }
-
-
-    public struct TopSessionRow: Identifiable {
-        public let id: String
-        public let source: String
-        public let title: String
-        public let cost: Double
-        public let isEstimated: Bool
-
-        public init(id: String, source: String, title: String, cost: Double, isEstimated: Bool) {
-            self.id = id
-            self.source = source
-            self.title = title
-            self.cost = cost
-            self.isEstimated = isEstimated
-        }
-    }
-
-    public static let topSessionLimit = 3
-
-    /// 二次ソースは driver が返した会話だけを並べる —— ローカル走査が空になる環境では
-    /// 単に行が増えず、両ソースとも 0 件ならセクションごと消える。
-    public func topSessionRows(for report: RetokReport, limit: Int = topSessionLimit) -> [TopSessionRow] {
-        let mode = settings.costSourceMode
-        var rows: [TopSessionRow] = []
-        if mode.includes(sourceID: CostSourceMode.claudeSourceID) {
-            rows += report.topSessions.map {
-                TopSessionRow(id: "\(Self.claudeSourceLabel)|\($0.session)",
-                              source: Self.claudeSourceLabel,
-                              title: $0.project, cost: $0.cost, isEstimated: false)
-            }
-        }
-        let names = secondarySourceNames
-        for (id, sessions) in driverSessionsByID where mode.includes(sourceID: id) {
-            let source = names[id] ?? id
-            rows += sessions.map {
-                TopSessionRow(id: "\(id)|\($0.id)", source: source,
-                              title: $0.title, cost: $0.cost, isEstimated: true)
-            }
-        }
-        let sorted = rows
-            .filter { $0.cost > 0 }
-            .sorted { $0.cost == $1.cost ? $0.id < $1.id : $0.cost > $1.cost }
-        return Array(sorted.prefix(limit))
-    }
-}

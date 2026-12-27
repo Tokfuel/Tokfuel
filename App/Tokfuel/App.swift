@@ -6,6 +6,7 @@ import TokfuelSettings
 import TokfuelClaude
 import TokfuelCursor
 import TokfuelCodex
+import TokfuelAgents
 import TokfuelBudget
 import TokfuelAnalytics
 import TokfuelStore
@@ -43,7 +44,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var glowPhase: Double = 0
 
     override init() {
-        AppSettings.bootstrap(codexInstalled: CodexCostDriver().isAvailable)
         let settings = AppSettings.shared
         UsageEventLog.analyticsTracker = { event, meta in
             Task { @MainActor in
@@ -56,7 +56,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.settings = settings
         self.usageStore = UsageStore(
             settings: settings,
-            costDrivers: [CursorCostDriver(), CodexCostDriver()]
+            costDrivers: [CursorCostDriver(), CodexCostDriver(), OpenCodeCostDriver(),
+                          TranscriptCostDriver.copilot(), TranscriptCostDriver.grok(),
+                          TranscriptCostDriver.pi()]
         )
         super.init()
     }
@@ -77,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
 
         NSApp.setActivationPolicy(.accessory)
+        closeEmptySettingsScene()
         settings.syncLoginItem()
         applyAppearance()
 
@@ -89,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         popover = NSPopover()
-        popover.contentSize = NSSize(width: 360, height: 520)
+        popover.contentSize = PopoverView.size
         // 誤認してポップオーバーが閉じることがある。閉じる判定は自前で行う。
         popover.behavior = .applicationDefined
         popover.contentViewController = NSHostingController(
@@ -116,6 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         AnalyticsService.shared.start()
         promptAnalyticsConsentIfNeeded()
+        openRegistrationIfNeeded()
 
         #if DEBUG
         if CommandLine.arguments.contains("--open-popover") {
@@ -124,6 +128,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         #endif
+    }
+
+    /// 設定は自前のウィンドウで出すので SwiftUI の Settings シーンは空のまま置いてある。macOS 27 は
+    /// 起動時にそれを開いてしまい、抑止する API は macOS 15 からなので、開かれたものを閉じる。
+    private func closeEmptySettingsScene() {
+        DispatchQueue.main.async {
+            NSApp.windows
+                .filter { $0.identifier?.rawValue == "com_apple_SwiftUI_Settings_window" }
+                .forEach { $0.close() }
+        }
     }
 
     /// 中身は `AnalyticsConsentView`（ui-preview と同じビュー）なので、文面を変えたら絵も追従する。
@@ -153,6 +167,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.analyticsConsent = allow
         analyticsConsentWindow?.orderOut(nil)
         analyticsConsentWindow = nil
+        openRegistrationIfNeeded()
+    }
+
+    /// 登録するまで何も集計しないので、初回だけはアイコンを押される前にこちらから開く。
+    /// 同意ダイアログと重ねると片方が隠れるため、答えが済んでから出す。
+    private func openRegistrationIfNeeded() {
+        guard settings.providerRegistration == .pending, settings.analyticsConsentAnswered else { return }
+        // 起動直後はメニューバー上の位置が決まっておらず、ポップオーバーを出しても表示されない。
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, !popover.isShown else { return }
+            togglePopover()
+        }
     }
 
     private func bindStateChanges() {
@@ -184,19 +210,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings.$menuBarGaugeShape.dropFirst().map { _ in () }.eraseToAnyPublisher(),
             settings.$menuBarShowsIcon.dropFirst().map { _ in () }.eraseToAnyPublisher(),
             settings.$menuBarShowsRemaining.dropFirst().map { _ in () }.eraseToAnyPublisher(),
-            settings.$costSourceMode.dropFirst().map { _ in () }.eraseToAnyPublisher())
+            settings.$menuBarShowsSources.dropFirst().map { _ in () }.eraseToAnyPublisher())
             .receive(on: RunLoop.main)
             .sink { [weak self] in
                 self?.updateStatusItem()
-                // ソース表示は todayCost / budgetSpend の合成に効くので、ストアも再描画させる。
-                self?.usageStore.objectWillChange.send()
                 self?.usageStore.reloadBudget()
             }
             .store(in: &cancellables)
-        settings.$costModelBreakdownMode
+        settings.$enabledProviders
             .dropFirst()
             .receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.usageStore.objectWillChange.send() }
+            .sink { [weak self] _ in
+                // 予算の集計が不要な設定だと誰も publish しないので、合計の組み替えをここで描かせる。
+                self?.usageStore.objectWillChange.send()
+                self?.usageStore.reloadForProviderChange()
+            }
             .store(in: &cancellables)
         settings.$language
             .dropFirst()

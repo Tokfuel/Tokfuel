@@ -57,16 +57,22 @@ struct UsageGuideEN: StaticPage {
             """)
             .foregroundStyle(.secondary)
 
-            Text("Cursor and Codex").docsSubheading()
+            Text("Registering providers").docsSubheading()
 
             Text("""
-            If Cursor is installed and you're signed in, today's Cursor usage folds \
-            into the same total and chart via Cursor's own dashboard API. Signed out \
-            or offline, it falls back to local token snapshots and says so, so a $0 \
-            figure is never mistaken for "no usage". If Codex CLI has local session \
-            logs, its cost shows as its own color in the daily chart — never merged \
-            into the Claude total. In Settings, choose combined / Claude only / \
-            Cursor only / Codex only / side-by-side.
+            The first time you open the popover, it asks which providers to show: \
+            Claude, Codex, Cursor, OpenCode, GitHub Copilot, Grok Build, or Pi. \
+            The ones with history on this Mac are preselected, and Tokfuel never \
+            reads a provider you left out. Change the choice later in Settings or \
+            from the menu at the popover's top left.
+            """)
+            .foregroundStyle(.secondary)
+
+            Text("""
+            Cursor usage comes from Cursor's own dashboard API. When it can't be \
+            fetched the popover says so, so $0 is never mistaken for "no usage". \
+            Usage with no recorded cost, such as GitHub Copilot's, is shown as \
+            unpriced and left out of the total.
             """)
             .foregroundStyle(.secondary)
 
@@ -90,7 +96,7 @@ struct UsageGuideEN: StaticPage {
                     Text("Budgets — monthly and daily caps, plus notification / floating alert style.")
                 }
                 ListItem {
-                    Text("Sources — combined / Claude only / Cursor only / Codex only / side-by-side.")
+                    Text("Providers — which providers are read and counted.")
                 }
                 ListItem {
                     Text("JPY display — fetches FX once a day when enabled (no usage data on the wire).")
@@ -103,8 +109,8 @@ struct UsageGuideEN: StaticPage {
             Text("Updates").docsSubheading()
 
             Text("""
-            When a newer version exists, an Update button appears in the popover \
-            footer. Detection polls GitHub Releases at launch and every 24 hours \
+            When a newer version exists, an Update button appears at the top of \
+            the popover. Detection polls GitHub Releases at launch and every 24 hours \
             after; the asset downloads only when you click the button.
             """)
             .foregroundStyle(.secondary)

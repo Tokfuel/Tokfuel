@@ -77,6 +77,21 @@ public struct MenuBarGauge {
     }
 }
 
+public struct MenuBarSource: Equatable {
+    public let name: String
+    public let today: Double
+    public let month: Double
+    /// true のときは 0 円ではなく「—」を出す（0 円と並べると誤情報になる）。
+    public let isUnavailable: Bool
+
+    public init(name: String, today: Double = 0, month: Double = 0, isUnavailable: Bool = false) {
+        self.name = name
+        self.today = today
+        self.month = month
+        self.isUnavailable = isUnavailable
+    }
+}
+
 /// レベルを外から渡すのは、この組み立てを @MainActor に縛らずテストできるようにするため。
 public struct MenuBarInput {
     public var metric: MenuBarMetric = .today
@@ -85,18 +100,14 @@ public struct MenuBarInput {
     public var shape: MenuBarGaugeShape = .ring
     public var showsRemaining = false
     public var showsIcon = true
-    public var costSourceMode: CostSourceMode = .combined
+    public var showsSources = false
     public var prompts = 0
     public var gauge = MenuBarGauge()
     public var dailyLimit: Double = 0
     public var monthlyLimit: Double = 0
-    /// Cursor 側の金額が取得できていないか。true のときは 0 円ではなく「—」を出す
-    /// （劣化していれば金額は確実に足りないので、0 円と並べると誤情報になる）。
-    public var cursorUnavailable = false
-    public var todayClaude: Double = 0
-    public var todayCursor: Double = 0
-    public var monthClaude: Double = 0
-    public var monthCursor: Double = 0
+    public var sources: [MenuBarSource] = []
+    /// 集計対象のソースがどれも取れていないか。合計そのものが不明になる。
+    public var isUnavailable = false
     public var todayLevel: BudgetLevel?
     public var monthLevel: BudgetLevel?
     public var isFollowing = false
@@ -108,16 +119,13 @@ public struct MenuBarInput {
         shape: MenuBarGaugeShape = .ring,
         showsRemaining: Bool = false,
         showsIcon: Bool = true,
-        costSourceMode: CostSourceMode = .combined,
+        showsSources: Bool = false,
         prompts: Int = 0,
         gauge: MenuBarGauge = MenuBarGauge(),
         dailyLimit: Double = 0,
         monthlyLimit: Double = 0,
-        cursorUnavailable: Bool = false,
-        todayClaude: Double = 0,
-        todayCursor: Double = 0,
-        monthClaude: Double = 0,
-        monthCursor: Double = 0,
+        sources: [MenuBarSource] = [],
+        isUnavailable: Bool = false,
         todayLevel: BudgetLevel? = nil,
         monthLevel: BudgetLevel? = nil,
         isFollowing: Bool = false
@@ -128,16 +136,13 @@ public struct MenuBarInput {
         self.shape = shape
         self.showsRemaining = showsRemaining
         self.showsIcon = showsIcon
-        self.costSourceMode = costSourceMode
+        self.showsSources = showsSources
         self.prompts = prompts
         self.gauge = gauge
         self.dailyLimit = dailyLimit
         self.monthlyLimit = monthlyLimit
-        self.cursorUnavailable = cursorUnavailable
-        self.todayClaude = todayClaude
-        self.todayCursor = todayCursor
-        self.monthClaude = monthClaude
-        self.monthCursor = monthCursor
+        self.sources = sources
+        self.isUnavailable = isUnavailable
         self.todayLevel = todayLevel
         self.monthLevel = monthLevel
         self.isFollowing = isFollowing
@@ -321,8 +326,8 @@ public enum MenuBarReadout {
             title = ""   // リングだけで割合を示す
         case .percent, .ringAndValue:
             // リングは割合のインジケーターなので、添える数値も割合にそろえる。
-            // 取れていない二次ソースだけを見ているときは 0% ではなく「—」（0% は誤情報）。
-            title = input.costSourceMode.showsSingleSecondarySource && input.cursorUnavailable
+            // どのソースも取れていないときは 0% ではなく「—」（0% は誤情報）。
+            title = input.isUnavailable
                 ? unavailableText
                 : joined(sides.compactMap(percentText))
         default:
@@ -344,25 +349,23 @@ public enum MenuBarReadout {
         if side.showsRemaining, side.limit > 0 {
             return "残 " + Money.format(side.limit - side.spend)
         }
-        if input.costSourceMode == .sideBySide {
-            let (claude, cursor) = sideAmounts(side, input: input)
-            let cursorText = input.cursorUnavailable ? unavailableText : Money.format(cursor)
-            return "Claude \(Money.format(claude)) · Cursor \(cursorText)"
-        }
-        if input.costSourceMode.showsSingleSecondarySource, input.cursorUnavailable {
-            return unavailableText
+        if input.isUnavailable { return unavailableText }
+        if input.showsSources {
+            let parts = input.sources.compactMap { source -> String? in
+                if source.isUnavailable { return "\(source.name) \(unavailableText)" }
+                let amount = sourceAmount(source, side: side)
+                return amount > 0 ? "\(source.name) \(Money.format(amount))" : nil
+            }
+            if !parts.isEmpty { return parts.joined(separator: " · ") }
         }
         return Money.format(side.spend)
     }
 
     public static let unavailableText = "—"
 
-    private static func sideAmounts(_ side: Side, input: MenuBarInput) -> (Double, Double) {
+    private static func sourceAmount(_ source: MenuBarSource, side: Side) -> Double {
         // Side に今日/月の区別が無いのでラベルで分ける（sides が付けるラベルと一致）。
-        if side.label == MenuBarMetric.month.label {
-            return (input.monthClaude, input.monthCursor)
-        }
-        return (input.todayClaude, input.todayCursor)
+        side.label == MenuBarMetric.month.label ? source.month : source.today
     }
 
     private static func percentText(_ side: Side) -> String? {

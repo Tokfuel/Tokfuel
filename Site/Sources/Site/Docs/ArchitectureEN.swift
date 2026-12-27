@@ -53,6 +53,8 @@ struct ArchitectureEN: StaticPage {
                         " / "
                         Code("TokfuelCodex")
                         " / "
+                        Code("TokfuelAgents")
+                        " / "
                         Code("TokfuelBudget")
                         " — fetch and domain sources"
                     }

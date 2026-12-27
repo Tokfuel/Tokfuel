@@ -10,7 +10,7 @@
 
 <p align="center">
   A tiny SwiftUI menu-bar app (⛽️) for macOS.<br/>
-  It reads the transcripts Claude Code (and, if present, Codex CLI and Cursor) already write<br/>
+  It reads the transcripts Claude Code (and Codex, Cursor, OpenCode, GitHub Copilot, Grok Build, or Pi, if you add them) already write<br/>
   under <code>~/.claude/projects/</code>, <code>~/.codex/sessions/</code>, and Cursor's local database,<br/>
   and shows today's and period cost. Zero setup — everything stays on your Mac.
 </p>
@@ -40,7 +40,27 @@
   Today's / period cost, daily and cumulative charts for today / this week / this month /
   this year (calendar windows; week start is Sat/Sun/Mon in Settings), with a budget
   reference line when the chart matches a calendar-month budget and a month-end pace
-  estimate otherwise, per-model breakdown, and top sessions.
+  estimate otherwise. Cost per provider, processed and cached tokens, and tables by
+  model, day, and session.
+
+- 🧩 **Pick your providers**
+
+  The first time you open the popover, it asks which providers to show. The ones with
+  history on this Mac are preselected. Tokfuel never reads a provider you left out. Change
+  the choice later under **Providers** in Settings or from the menu at the popover's top left.
+
+  | Provider | Reads | Cost |
+  |---|---|---|
+  | Claude | `~/.claude/projects` | Estimated from retok's price table |
+  | Codex | `~/.codex/sessions` | Estimated from retok's price table |
+  | Cursor | Cursor's usage API | Cursor's records and published prices |
+  | OpenCode | Database in `~/.local/share/opencode` | As recorded by OpenCode |
+  | Grok Build | `~/.grok/sessions` | As recorded by Grok Build |
+  | Pi | `~/.pi/agent/sessions` | As recorded by Pi |
+  | GitHub Copilot | `~/.copilot/session-state` | None (tokens only) |
+
+  Usage with no recorded cost is shown as unpriced and left out of the total. Tokfuel
+  does not guess a rate.
 
 - 🖱️ **Cursor, too**
 
@@ -59,16 +79,11 @@
   refreshed once a day from Cursor's published price table.
   Top sessions lists Cursor conversations next to Claude's, estimated from the local
   database (the dashboard API has no per-conversation breakdown).
-  In Settings, choose combined / Claude only / Cursor only / Codex only / side-by-side —
-  the popover and menu bar both follow that choice (budget gauges still use the included
-  sum). "Codex only" appears once Codex CLI is present on the Mac.
 
 - 🤖 **Codex, too**
 
-  If Codex CLI has local session logs (`~/.codex/sessions/`), its cost is estimated
-  separately (via the bundled retok script's own Codex pricing) and shown as its own
-  color in the daily chart, alongside session and token counts — never merged into
-  your Claude total.
+  If Codex CLI has local session logs (`~/.codex/sessions/`), its cost is estimated with
+  the bundled retok script's own Codex pricing and shown in its own color and model rows.
 
 - 🚨 **Budgets**
 
@@ -84,7 +99,8 @@
   Percent and gauges measure against your budget limit or your 30-day daily average.
   The gauge is either a ring (beside the ⛽️ icon or replacing it) or the ⛽️ icon itself
   filling bottom-up like a fuel tank — blue inside budget, orange at the threshold, red over.
-  Today and this month are coloured independently. Live previews in Settings.
+  Today and this month are coloured independently. The amount can also be
+  split by provider. Live previews in Settings.
 
 - ⚡ **Keeps up while you work**
 
@@ -166,6 +182,7 @@ flowchart TB
   Claude["TokfuelClaude"]
   Cursor["TokfuelCursor"]
   Codex["TokfuelCodex"]
+  Agents["TokfuelAgents<br/>OpenCode, Copilot, Grok, Pi"]
   Budget["TokfuelBudget"]
   Analytics["TokfuelAnalytics"]
   Core["TokfuelCore"]
@@ -176,6 +193,7 @@ flowchart TB
   App --> Claude
   App --> Cursor
   App --> Codex
+  App --> Agents
   App --> Budget
   App --> Analytics
   App --> Core
@@ -194,6 +212,7 @@ flowchart TB
   Claude --> Core
   Cursor --> Core
   Codex --> Core
+  Agents --> Core
   Budget --> Core
   Settings --> Core
   Analytics --> Core
@@ -250,6 +269,7 @@ PRs welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
   © [Daiki Matsudate (@d-date)](https://github.com/d-date), [MIT License](App/TokfuelClaude/Resources/LICENSE-retok).
 - **App icon** — designed with [Icon Composer](https://developer.apple.com/documentation/xcode/creating-your-app-icon-using-icon-composer);
   the source document lives in [Tokfuel/icon](https://github.com/Tokfuel/icon).
+- **Usage screen design and provider history formats** — reimplemented in SwiftUI with [T3 Code](https://github.com/pingdotgg/t3code) (MIT License, © T3 Tools Inc.) as the reference.
 - **Exchange rates** — [Frankfurter](https://frankfurter.dev).
 - **Roadmap conventions** — adapted from [bajutsu](https://github.com/bajutsu-e2e/bajutsu)'s issue-driven development workflow.
 

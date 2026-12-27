@@ -9,8 +9,9 @@
 **Tokfuel** は、Claude Code、Codex CLI、Cursor のコスト、プロンプト数、予算アラート、
 設定可能なメニューバーゲージを可視化する SwiftUI ネイティブの macOS メニューバーアプリ。
 フックも手動のトークン登録も要らず、これらのアプリがローカルに残しているデータを読むだけでよい。
-同じ Mac に Codex CLI（`~/.codex/sessions/`）や Cursor があれば、そのコストも推定する。ただし
-各ソースは独立に扱い、ラベルなしで Claude の合計に混ぜない。アプリ関連は
+Codex、Cursor、OpenCode、GitHub Copilot、Grok Build、Pi も、ユーザーが登録したものだけを読んで
+足す（[ADR-0003](Docs/adr/0003-provider-registration/0003-provider-registration.ja.md)）。
+各ソースは独立に扱い、合計には必ずプロバイダ別の内訳を添える。アプリ関連は
 [`App/`](App/) 配下に置く（実行ファイル [`App/Tokfuel/`](App/Tokfuel/)、SPM レイヤー
 [`App/TokfuelCore/`](App/TokfuelCore/) など、検証は [`App/Tests/`](App/Tests/) —
 UT [`UnitTests/`](App/Tests/UnitTests/)、IT [`IntegrationTests/`](App/Tests/IntegrationTests/)、
@@ -66,7 +67,8 @@ UT [`UnitTests/`](App/Tests/UnitTests/)、IT [`IntegrationTests/`](App/Tests/Int
    6. **配布ビルドかつ**ユーザーが Analytics に同意したときだけ、Firebase Analytics へ
       匿名のアプリ UI イベントを送る（デフォルト OFF。送信面は `AnalyticsService` に集約）。
 2. **ゼロセットアップの維持**：アプリは Claude Code のトランスクリプトを直接読む。機能を
-   動かすために、フック、外部ツールのインストール、Claude Code 側の設定を要求しない。
+   動かすために、フック、外部ツールのインストール、Claude Code 側の設定を要求しない。初回に
+   求めるのは見たいプロバイダの選択だけで、答えるまではどのソースも読まない。
 3. **retok は無改変で同梱**：`App/TokfuelClaude/Resources/retok.py` と `locales/` は
  © Daiki Matsudate（MIT）。この場で編集せず、変更したい場合は上流へ PR を送る。
  `LICENSE-retok` とアプリ内のクレジット表記は維持する。出所と更新手順は

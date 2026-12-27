@@ -56,17 +56,22 @@ struct UsageGuideJA: StaticPage {
             """)
             .foregroundStyle(.secondary)
 
-            Text("Cursor と Codex").docsSubheading()
+            Text("プロバイダの登録").docsSubheading()
 
             Text("""
-            Cursor がインストール済みでサインインもされていれば、今日の Cursor \
-            利用は Cursor 自身のダッシュボード API 経由で同じ合計・チャートに \
-            折り込まれる。サインアウトまたはオフラインのときはローカルの \
-            トークンスナップショットにフォールバックし、その旨を表示するので \
-            $0 表示が「未使用」と誤解されることはない。Codex CLI のローカル \
-            セッションログがあれば、そのコストは日次チャートで別の色として \
-            表示され、Claude の合計には混ざらない。設定では、合算 / Claude \
-            のみ / Cursor のみ / Codex のみ / 並列表示を選べる。
+            初回にポップオーバーを開くと、使用量を見るプロバイダを選ぶ画面が出る。 \
+            対応するのは Claude、Codex、Cursor、OpenCode、GitHub Copilot、Grok \
+            Build、Pi。この Mac に履歴があるものは選択済みで、選ばなかった \
+            プロバイダのデータは読まない。あとから設定か、ポップオーバー左上の \
+            メニューで変えられる。
+            """)
+            .foregroundStyle(.secondary)
+
+            Text("""
+            Cursor は Cursor 自身のダッシュボード API から取得する。取得できない \
+            ときはその旨を表示するので、$0 が「未使用」と誤解されることはない。 \
+            GitHub Copilot のように金額の記録が無い利用は「単価不明」と表示し、 \
+            合計には足さない。
             """)
             .foregroundStyle(.secondary)
 
@@ -89,7 +94,7 @@ struct UsageGuideJA: StaticPage {
                     Text("予算 — 月次・日次の上限と、通知／フローティングアラートの出し方。")
                 }
                 ListItem {
-                    Text("ソース表示 — 合算 / Claude のみ / Cursor のみ / Codex のみ / 並列。")
+                    Text("プロバイダ — 集計するプロバイダの登録と解除。")
                 }
                 ListItem {
                     Text("JPY 表示 — 有効時のみ為替レートを 1 日 1 回取得（利用データは送らない）。")
@@ -102,7 +107,7 @@ struct UsageGuideJA: StaticPage {
             Text("アップデート").docsSubheading()
 
             Text("""
-            新しいバージョンがあると、ポップオーバーのフッターにアップデートボタンが \
+            新しいバージョンがあると、ポップオーバーの上部にアップデートボタンが \
             出る。検知は起動時と以後 24 時間ごとの GitHub Releases ポーリング。 \
             アセットのダウンロードはボタンを押したときだけ。
             """)

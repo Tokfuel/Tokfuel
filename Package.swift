@@ -41,6 +41,12 @@ let package = Package(
             path: "App/TokfuelCodex"
         ),
         .target(
+            name: "TokfuelAgents",
+            dependencies: ["TokfuelCore"],
+            path: "App/TokfuelAgents",
+            linkerSettings: [.linkedLibrary("sqlite3")]
+        ),
+        .target(
             name: "TokfuelBudget",
             dependencies: ["TokfuelCore", "TokfuelSettings"],
             path: "App/TokfuelBudget"
@@ -91,6 +97,7 @@ let package = Package(
                 "TokfuelClaude",
                 "TokfuelCursor",
                 "TokfuelCodex",
+                "TokfuelAgents",
                 "TokfuelBudget",
                 "TokfuelAnalytics",
                 "TokfuelStore",
@@ -107,6 +114,7 @@ let package = Package(
                 "TokfuelClaude",
                 "TokfuelCursor",
                 "TokfuelCodex",
+                "TokfuelAgents",
                 "TokfuelBudget",
                 "TokfuelAnalytics",
                 "TokfuelStore",

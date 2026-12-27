@@ -28,6 +28,9 @@ struct ADRIndexEN: StaticPage {
                 ListItem {
                     Text("0002 — Split SPM targets into UI / Store / sources layers · Proposed · Issue #109")
                 }
+                ListItem {
+                    Text("0003 — Ask users to register the providers to count · Proposed · Issue #169")
+                }
             }
 
             // MARK: ADR-0001

@@ -73,15 +73,14 @@ public enum VerifyCursorUI {
         print("health:", snapshot.health)
         print("hasAccessToken:", CursorDashboardService.readAccessToken(dbPath: driver.stateDBURL.path) != nil)
 
-        let store = UsageStore()
+        let store = UsageStore(costDrivers: [driver])
         // 日別だけでなく health も載せる。そうしないと「取れなかった $0」の注意書きが絵に出ない。
         store.applyDriverSnapshots([driver.id: snapshot])
         store.report = minimalReport(todayClaude: 1.23)
         store.daily = [DailyUsage(date: today, prompts: 3, sessions: 1)]
         store.lastUpdated = Date()
 
-        let breakdown = store.driverBreakdown
-        print("driverBreakdown:", breakdown)
+        print("sources:", store.menuBarSources)
         print("todayCost(combined):", store.todayCost)
         if todayCost > 0 {
             print("VERIFY_OK: Cursor folded into combined total "
@@ -96,7 +95,7 @@ public enum VerifyCursorUI {
                 .environment(\.locale, Locale(identifier: "ja_JP"))
                 .environment(\.colorScheme, .dark)
         )
-        view.frame = CGRect(x: 0, y: 0, width: 360, height: 520)
+        view.frame = CGRect(origin: .zero, size: PopoverView.size)
 
         let window = NSWindow(
             contentRect: view.frame,
@@ -116,14 +115,14 @@ public enum VerifyCursorUI {
 
         guard let rep = NSBitmapImageRep(
             bitmapDataPlanes: nil,
-            pixelsWide: 720, pixelsHigh: 1040,
+            pixelsWide: Int(PopoverView.size.width * 2), pixelsHigh: Int(PopoverView.size.height * 2),
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
         ) else {
             throw NSError(domain: "VerifyCursorUI", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "bitmap failed"])
         }
-        rep.size = CGSize(width: 360, height: 520)
+        rep.size = PopoverView.size
         view.cacheDisplay(in: view.bounds, to: rep)
         guard let png = rep.representation(using: .png, properties: [:]) else {
             throw NSError(domain: "VerifyCursorUI", code: 2,

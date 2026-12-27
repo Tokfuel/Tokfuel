@@ -11,8 +11,8 @@
 <p align="center">
   macOS 向けの軽量な SwiftUI メニューバーアプリ（⛽️）です。<br/>
   Claude Code が <code>~/.claude/projects/</code> に書き出すトランスクリプトを読み、<br/>
-  （あれば Codex CLI の <code>~/.codex/sessions/</code> や Cursor のローカルデータベースも読み、）<br/>
-  今日・期間のコストを表示します。セットアップ不要 — すべて Mac の中で完結します。
+  （Codex、Cursor、OpenCode、GitHub Copilot、Grok Build、Pi も選んで足せます。）<br/>
+  今日・期間のコストを表示します。初回に見たいプロバイダを選ぶだけで、すべて Mac の中で完結します。
 </p>
 
 <p align="center">
@@ -37,7 +37,25 @@
 
 - 💵 **コストが一目で**
 
-  今日・期間のコスト、日別/累積グラフ（今日 / 今週 / 今月 / 今年の暦窓。週の始まりは設定で土・日・月を選択）。予算が暦月で表示が「今月」のときは上限の参照線、それ以外の暦月予算では月末着地の目安。モデル別内訳、高コストセッション。
+  期間の合計とプロバイダ別のコスト、日別/累積グラフ（今日 / 今週 / 今月 / 今年の暦窓。週の始まりは設定で土・日・月を選択）。処理トークンとキャッシュの内訳、モデル別・日別・セッション別の表。予算が暦月で表示が「今月」のときは上限の参照線、それ以外の暦月予算では月末着地の目安が出ます。
+
+- 🧩 **プロバイダを選んで登録**
+
+  初回にポップオーバーを開くと、見たいプロバイダを選ぶ画面が出ます。この Mac に履歴があるものは
+  選択済みです。選ばなかったプロバイダのデータは読みません。あとから設定の「プロバイダ」か、
+  ポップオーバー左上のメニューで変えられます。
+
+  | プロバイダ | 読むもの | 金額 |
+  |---|---|---|
+  | Claude | `~/.claude/projects` | retok の価格表で推定 |
+  | Codex | `~/.codex/sessions` | retok の価格表で推定 |
+  | Cursor | Cursor の使用量 API | Cursor の記録と公式価格表 |
+  | OpenCode | `~/.local/share/opencode` の DB | OpenCode が記録した金額 |
+  | Grok Build | `~/.grok/sessions` | Grok Build が記録した金額 |
+  | Pi | `~/.pi/agent/sessions` | Pi が記録した金額 |
+  | GitHub Copilot | `~/.copilot/session-state` | なし（トークン数だけ） |
+
+  履歴に金額が無い利用は、推測の単価で埋めずに「単価不明」と表示し、合計にも足しません。
 
 - 🖱️ **Cursor も**
 
@@ -55,15 +73,11 @@
   フォールバック用の価格表は公式公開表から 1 日 1 回更新します。
   「高コストのセッション」には Cursor の会話も Claude と並べて出します
   （会話単位の内訳はダッシュボード API に無いため、ローカルデータベースから起こした推定です）。
-  設定で合算 / Claude のみ / Cursor のみ / Codex のみ / 並べて表示を選べます（ポップオーバーと
-  メニューバーの両方に効き、予算ゲージは含めた側の合算のままです）。「Codex のみ」は
-  Codex CLI がこの Mac にあるときだけ選択肢に出ます。
 
 - 🤖 **Codex も**
 
   Codex CLI のセッションログ（`~/.codex/sessions/`）があれば、同梱の retok スクリプトが
-  持つ Codex 向け価格表でコストを別建てで見積り、日次グラフにも専用の色で表示します
-  （セッション数・トークン数とあわせて表示、Claude の合計には混ぜません）。
+  持つ Codex 向け価格表でコストを見積り、専用の色とモデル別の行で表示します。
 
 - 🚨 **予算**
 
@@ -79,7 +93,7 @@
   パーセントとゲージの分母は、予算上限か過去 30 日の日次平均です。
   ゲージの形はリング（⛽️ アイコンと並べる／置き換える）か、⛽️ アイコン自身が下から
   塗り上がるタンクから選べます。予算内は青、しきい値でオレンジ、超過で赤になり、
-  今日と今月は別々に色が変わります。設定にプレビュー付き。
+  今日と今月は別々に色が変わります。金額はプロバイダ別に並べることもできます。設定にプレビュー付き。
 
 - ⚡ **使用中は追従**
 
@@ -159,6 +173,7 @@ flowchart TB
   Claude["TokfuelClaude"]
   Cursor["TokfuelCursor"]
   Codex["TokfuelCodex"]
+  Agents["TokfuelAgents<br/>OpenCode・Copilot・Grok・Pi"]
   Budget["TokfuelBudget"]
   Analytics["TokfuelAnalytics"]
   Core["TokfuelCore"]
@@ -169,6 +184,7 @@ flowchart TB
   App --> Claude
   App --> Cursor
   App --> Codex
+  App --> Agents
   App --> Budget
   App --> Analytics
   App --> Core
@@ -187,6 +203,7 @@ flowchart TB
   Claude --> Core
   Cursor --> Core
   Codex --> Core
+  Agents --> Core
   Budget --> Core
   Settings --> Core
   Analytics --> Core
@@ -243,6 +260,7 @@ PR 歓迎です — [CONTRIBUTING.md](CONTRIBUTING.md) を参照してくださ�
   © [Daiki Matsudate (@d-date)](https://github.com/d-date)、[MIT License](App/TokfuelClaude/Resources/LICENSE-retok)。
 - **アプリアイコン** — [Icon Composer](https://developer.apple.com/documentation/xcode/creating-your-app-icon-using-icon-composer) でデザイン。
   ソースドキュメントは [Tokfuel/icon](https://github.com/Tokfuel/icon) にあります。
+- **使用量画面のデザインと各プロバイダの履歴形式** — [T3 Code](https://github.com/pingdotgg/t3code)（MIT License、© T3 Tools Inc.）を参考に SwiftUI で実装。
 - **為替レート** — [Frankfurter](https://frankfurter.dev)。
 - **ロードマップ規約** — [bajutsu](https://github.com/bajutsu-e2e/bajutsu) の Issue 駆動開発ワークフローを参考に設計。
 

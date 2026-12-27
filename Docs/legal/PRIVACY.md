@@ -1,24 +1,25 @@
 # Tokfuel Privacy Policy
 
-*Last updated: 2026-07-31*
+*Last updated: 2026-12-27*
 
 This policy describes what data the Tokfuel macOS app reads, stores, and transmits. It is written for Tokfuel users and for App Store review.
 
 ## Summary
 
-Tokfuel has no accounts and never sends prompts or local transcripts anywhere. Usage data read from Claude Code, Cursor, and Codex stays on your Mac by default. Distribution builds send crash reports to Firebase Crashlytics. Usage analytics (Firebase Analytics) are sent only when you explicitly allow them in Settings. The app also makes a small number of other disclosed network requests (exchange rates, GitHub Releases update checks, and — if you use Cursor — Cursor's price table and dashboard usage).
+Tokfuel has no accounts and never sends prompts or local transcripts anywhere. Usage data read from the providers you register (Claude Code, Codex, Cursor, OpenCode, GitHub Copilot, Grok Build, and Pi) stays on your Mac by default. Distribution builds send crash reports to Firebase Crashlytics. Usage analytics (Firebase Analytics) are sent only when you explicitly allow them in Settings. The app also makes a small number of other disclosed network requests (exchange rates, GitHub Releases update checks, and — if you use Cursor — Cursor's price table and dashboard usage).
 
 ## Data the app reads locally
 
-To visualize your Claude Code usage, Tokfuel reads files that Claude Code already writes on your Mac:
+To visualize your usage, Tokfuel reads files that each tool already writes on your Mac. On a new install it reads nothing until you register providers on the first screen, and it never reads a provider you did not register. To build that screen, it only checks whether each tool's data exists.
 
 - **Transcripts** under `~/.claude/projects/` — used locally to compute Claude Code cost, prompt count, and session count.
 - **Cursor's local token database** (`~/Library/Application Support/Cursor/User/globalStorage/state.vscdb`), if Cursor is installed — used to estimate Cursor cost. This file is read locally; see below for the one case where a derived value (auth token, date range) leaves the Mac.
-- **Codex CLI session logs** under `~/.codex/sessions/`, if present — read on-device (via the bundled retok script) to estimate Codex cost, alongside session and token counts. This is a separate cost estimate, not merged into your Claude total.
+- **Codex CLI session logs** under `~/.codex/sessions/`, if present — read on-device (via the bundled retok script) to estimate Codex cost, alongside session and token counts.
+- **OpenCode's database** (`~/.local/share/opencode/`) and session history from **GitHub Copilot** (`~/.copilot/session-state/`), **Grok Build** (`~/.grok/sessions/`), and **Pi** (`~/.pi/agent/sessions/`) — only if registered. Tokfuel extracts model names, token counts, and recorded costs on-device.
 
 All processing happens on your device. Derived data (aggregates, settings, notification state) is stored only in `~/Library/Application Support/Tokfuel/` and in the app's user defaults. That derived data is not sent to Firebase.
 
-Tokfuel currently reads only Claude Code's, Cursor's, and Codex's local files. If a future version adds support for other AI coding tools, it will read those tools' local files the same way — on-device only — and this policy will be updated to name them.
+Tokfuel currently reads only the local files of the tools listed above. If a future version adds support for other AI coding tools, it will read those tools' local files the same way — on-device only — and this policy will be updated to name them.
 
 ## Network requests
 

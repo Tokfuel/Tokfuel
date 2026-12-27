@@ -54,6 +54,8 @@ struct ArchitectureJA: StaticPage {
                         " / "
                         Code("TokfuelCodex")
                         " / "
+                        Code("TokfuelAgents")
+                        " / "
                         Code("TokfuelBudget")
                         " — 取得・判定などの sources"
                     }

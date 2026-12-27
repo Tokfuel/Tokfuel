@@ -19,6 +19,7 @@ Tokfuel のアーキテクチャ決定の全体像。新規 ADR を追加・状�
 |------|----------|------|------|--------|
 | 0001 | アプリ関連を App/ 配下に集約する | Accepted | 本体と `App/Tests/`（UT/IT/TestDocs/E2E）の親を `App/` に固定する | [0001-app-tree.ja.md](0001-app-tree/0001-app-tree.ja.md) |
 | 0002 | SPM を UI / Store / sources のレイヤーで分割する | Proposed | 取得→整形→表示に合わせ UI→Store→sources で割る | [0002-layer-spm-modules.ja.md](0002-layer-spm-modules/0002-layer-spm-modules.ja.md) |
+| 0003 | 集計するプロバイダをユーザーに登録してもらう | Proposed | 登録したものだけ読み、金額の記録が無い利用は単価不明とする | [0003-provider-registration.ja.md](0003-provider-registration/0003-provider-registration.ja.md) |
 
 ### 一覧の状態の見方
 

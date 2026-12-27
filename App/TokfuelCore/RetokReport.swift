@@ -32,13 +32,39 @@ public struct RetokReport: Codable, Sendable {
         public var cost: Double = 0
         public var input: Int = 0
         public var output: Int = 0
+        public var cacheRead: Int = 0
+        public var cacheWrite: Int = 0
         public var requests: Int = 0
 
-        public init(cost: Double = 0, input: Int = 0, output: Int = 0, requests: Int = 0) {
+        public init(cost: Double = 0, input: Int = 0, output: Int = 0,
+                    cacheRead: Int = 0, cacheWrite: Int = 0, requests: Int = 0) {
             self.cost = cost
             self.input = input
             self.output = output
+            self.cacheRead = cacheRead
+            self.cacheWrite = cacheWrite
             self.requests = requests
+        }
+
+        /// キャッシュ列を持たない旧バージョンの保存レポートも読めるように、欠けた列は 0 とみなす。
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            cost = try c.decode(Double.self, forKey: .cost)
+            input = try c.decode(Int.self, forKey: .input)
+            output = try c.decode(Int.self, forKey: .output)
+            cacheRead = try c.decodeIfPresent(Int.self, forKey: .cacheRead) ?? 0
+            cacheWrite = try c.decodeIfPresent(Int.self, forKey: .cacheWrite) ?? 0
+            requests = try c.decode(Int.self, forKey: .requests)
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case cost, input, output, requests
+            case cacheRead = "cache_read"
+            case cacheWrite = "cache_write"
+        }
+
+        public var tokens: TokenUsage {
+            TokenUsage(input: input, cacheRead: cacheRead, cacheWrite: cacheWrite, output: output)
         }
     }
 

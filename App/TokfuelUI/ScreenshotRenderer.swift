@@ -13,7 +13,7 @@ import TokfuelCodex
 /// 手描きモックではなく実 UI を撮るので、UI を変えれば絵も追従する。
 @MainActor
 public enum ScreenshotRenderer {
-    public static let canvas = CGSize(width: 640, height: 584)
+    public static let canvas = CGSize(width: 780, height: 664)
     public static let settleSeconds: TimeInterval = 0.6
     public static let reportPeriod: ReportPeriod = .thisWeek
     public static let reportDays = 7
@@ -25,14 +25,16 @@ public enum ScreenshotRenderer {
     ]
     public static let budgetLimit: Double = 300
     public static let budgetSpend: Double = 250
-    public static let dailyBudgetLimit: Double = 20
+    public static let dailyBudgetLimit: Double = 40
     public static let cursorTodayCost: Double = 4.20
     public static let cursorModelCosts: [String: Double] = [
         "claude-4.5-sonnet": 3.36,
         "gpt-5-codex": 0.84,
         "composer-1": 0
     ]
-    public static let popoverSize = CGSize(width: 360, height: 520)
+    public static let codexCosts: [Double] = [3.10, 7.42, 11.80, 9.35, 2.05, 6.70, 5.48]
+    public static let codexModelCosts: [String: Double] = ["gpt-5.5-codex": 45.90]
+    public static let popoverSize = PopoverView.size
     public static let previewUpdateVersion = "0.1.0"
 
     public enum RenderError: LocalizedError {
@@ -104,6 +106,7 @@ public enum ScreenshotRenderer {
         // About / 予算アラートは幅だけ固定し、高さは fittingSize に任せる（probeSize が最終サイズになる）。
         let alertProbeSize = CGSize(width: 360, height: 400)
         let consentProbeSize = CGSize(width: 460, height: 400)
+        let registrationSettings = registrationFixtureSettings()
         return [
             ("popover", try renderPNG(store: store)),
             ("popover-light", try renderStandalone(
@@ -115,8 +118,19 @@ public enum ScreenshotRenderer {
             ("popover-cursor-signin", try renderPNG(
                 store: degradedCursorStore(reason: .credentialsRejected))),
             ("popover-sessions", try renderStandalone(
-                PopoverView(store: sessionsFixtureStore()),
+                PopoverView(store: sessionsFixtureStore(), detectedProviders: nil,
+                            initialBreakdown: .session),
                 probeSize: popoverSize, scrollsToBottom: true)),
+            ("popover-breakdown", try renderStandalone(
+                PopoverView(store: store), probeSize: popoverSize, scrollsToBottom: true)),
+            ("popover-days", try renderStandalone(
+                PopoverView(store: store, detectedProviders: nil, initialBreakdown: .day),
+                probeSize: popoverSize, scrollsToBottom: true)),
+            ("popover-registration", try renderStandalone(
+                PopoverView(store: UsageStore(settings: registrationSettings),
+                            settings: registrationSettings,
+                            detectedProviders: [.claude, .codex, .cursor]),
+                probeSize: popoverSize)),
             ("settings", try renderStandalone(SettingsView(store: store), probeSize: settingsSize)),
             ("settings-advanced", try renderStandalone(
                 SettingsView(store: store, initiallyShowsAdvanced: true),
@@ -246,7 +260,7 @@ public enum ScreenshotRenderer {
         settings.budgetWarnPercent = 80
         settings.budgetPeriod = .calendarMonth
         settings.budgetAlertStyle = .notification
-        settings.costSourceMode = .sideBySide
+        settings.register([.claude, .codex, .cursor])
         settings.adaptiveRefreshEnabled = true
         settings.activityAnimationEnabled = true
         settings.appearanceMode = .dark
@@ -255,7 +269,7 @@ public enum ScreenshotRenderer {
 
     private static func composition(store: UsageStore, updater: UpdateChecker, now: Date) -> some View {
         VStack(spacing: 0) {
-            menuBar(now: now)
+            menuBar(now: now, todayCost: store.todayCost)
             popoverCard(store: store, updater: updater)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.top, 8)
@@ -276,7 +290,7 @@ public enum ScreenshotRenderer {
                        startPoint: .top, endPoint: .bottom)
     }
 
-    private static func menuBar(now: Date) -> some View {
+    private static func menuBar(now: Date, todayCost: Double) -> some View {
         HStack(spacing: 14) {
             Image(systemName: "apple.logo")
                 .font(.system(size: 13))
@@ -291,7 +305,7 @@ public enum ScreenshotRenderer {
             Image(systemName: "battery.75percent")
             HStack(spacing: 3) {
                 Image(systemName: "fuelpump.fill")
-                Text(PopoverView.money(dailyCosts.last ?? 0))
+                Text(PopoverView.money(todayCost))
                     .monospacedDigit()
             }
             .foregroundStyle(.orange)
@@ -314,12 +328,28 @@ public enum ScreenshotRenderer {
     }
 
 
+    private static func registrationFixtureSettings() -> AppSettings {
+        let suite = "tokfuel-registration-preview"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        return AppSettings(defaults: defaults)
+    }
+
     public static func fixtureStore() -> UsageStore {
         let store = UsageStore(costDrivers: [CursorCostDriver(), CodexCostDriver()])
         store.report = fixtureReport()
         store.budgetSpend = budgetSpend
-        store.driverDailyByID = ["cursor": [dateString(daysAgo: 0): cursorTodayCost]]
-        store.driverModelByID = ["cursor": cursorModelCosts]
+        let codexDaily = Dictionary(uniqueKeysWithValues: codexCosts.reversed().enumerated()
+            .map { (dateString(daysAgo: $0.offset), $0.element) })
+        store.applyDriverSnapshots([
+            "cursor": CostSnapshot(daily: [dateString(daysAgo: 0): cursorTodayCost],
+                                   byModel: cursorModelCosts),
+            "codex": CostSnapshot(daily: codexDaily, byModel: codexModelCosts,
+                                  tokensByModel: codexModelCosts.mapValues { cost in
+                TokenUsage(input: Int(cost * 21_000), cacheRead: Int(cost * 310_000),
+                           output: Int(cost * 2_400))
+            })
+        ])
         store.lastUpdated = Date()
         return store
     }
@@ -330,8 +360,9 @@ public enum ScreenshotRenderer {
 
     public static func degradedCursorStore(reason: CostSnapshot.Degradation) -> UsageStore {
         let store = fixtureStore()
-        store.driverDailyByID = ["cursor": [:]]
-        store.driverHealthByID = ["cursor": .degraded(reason)]
+        store.driverDailyByID["cursor"] = [:]
+        store.driverModelByID["cursor"] = [:]
+        store.driverHealthByID["cursor"] = .degraded(reason)
         return store
     }
 
@@ -386,7 +417,8 @@ public enum ScreenshotRenderer {
             perModel: modelCosts.mapValues { cost -> RetokReport.ModelUsage in
                 // 絵に出るのはコストだけなので、トークン数はコストから機械的に置く。
                 RetokReport.ModelUsage(cost: cost, input: Int(cost * 10_800),
-                                       output: Int(cost * 890), requests: Int(cost * 6))
+                                       output: Int(cost * 890), cacheRead: Int(cost * 189_000),
+                                       cacheWrite: Int(cost * 21_500), requests: Int(cost * 6))
             },
             daily: daily,
             topSessions: topSessions

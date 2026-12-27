@@ -5,22 +5,7 @@ import TokfuelCore
 
 @MainActor
 public final class AppSettings: ObservableObject {
-    private static var _shared: AppSettings?
-    public static func bootstrap(codexInstalled: Bool) {
-        guard _shared == nil else { return }
-        _shared = AppSettings(codexInstalled: codexInstalled)
-    }
-
-    public static var shared: AppSettings {
-        #if DEBUG
-        if _shared == nil {
-            bootstrap(codexInstalled: false)
-        }
-        #else
-        precondition(_shared != nil, "AppSettings.bootstrap(codexInstalled:) を先に呼ぶ")
-        #endif
-        return _shared!
-    }
+    public static let shared = AppSettings()
 
     public var onAnalyticsConsentChange: ((Bool) -> Void)?
 
@@ -77,16 +62,37 @@ public final class AppSettings: ObservableObject {
         }
     }
 
-    @Published public var costSourceMode: CostSourceMode {
-        didSet { persist(costSourceMode.rawValue, forKey: Keys.costSourceMode) }
+    @Published public private(set) var enabledProviders: Set<UsageProvider> {
+        didSet { persist(enabledProviders.map(\.rawValue).sorted(), forKey: Keys.enabledProviders) }
     }
-    public let codexInstalled: Bool
+    @Published public private(set) var providerRegistration: ProviderRegistration {
+        didSet { defaults.set(providerRegistration.rawValue, forKey: Keys.providerRegistration) }
+    }
 
-    public var availableCostSourceModes: [CostSourceMode] {
-        CostSourceMode.available(codexInstalled: codexInstalled)
+    public func isEnabled(_ provider: UsageProvider) -> Bool { enabledProviders.contains(provider) }
+
+    public func includes(sourceID: String) -> Bool {
+        UsageProvider(rawValue: sourceID).map(isEnabled) ?? false
     }
-    @Published public var costModelBreakdownMode: CostModelBreakdownMode {
-        didSet { persist(costModelBreakdownMode.rawValue, forKey: Keys.costModelBreakdownMode) }
+
+    /// 全部オフだと合計が常に $0 になり「使っていない」と区別できないので、最後の 1 つは外さない。
+    public func setEnabled(_ enabled: Bool, for provider: UsageProvider) {
+        var next = enabledProviders
+        if enabled { next.insert(provider) } else { next.remove(provider) }
+        guard !next.isEmpty, next != enabledProviders else { return }
+        enabledProviders = next
+    }
+
+    public func register(_ providers: Set<UsageProvider>) {
+        guard !providers.isEmpty else { return }
+        providerRegistration = .done
+        // 購読側は enabledProviders の変化で読み直すので、同じ選択でも必ず代入して初回の読み込みを起こす。
+        enabledProviders = providers
+    }
+
+    /// 金額の隣に内訳（「Claude $1 · Cursor $2」）を並べるか。
+    @Published public var menuBarShowsSources: Bool {
+        didSet { persist(menuBarShowsSources, forKey: Keys.menuBarShowsSources) }
     }
 
     @Published public var claudeDirectory: String {
@@ -157,8 +163,11 @@ public final class AppSettings: ObservableObject {
         static let weekStart = "weekStart"
         static let budgetWarnPercent = "budgetWarnPercent"
         static let budgetAlertStyle = "budgetAlertStyle"
-        static let costSourceMode = "costSourceMode"
-        static let costModelBreakdownMode = "costModelBreakdownMode"
+        /// 「合算 / Claude のみ / …」の単一設定。移行のために読むだけで、もう書かない。
+        static let legacyCostSourceMode = "costSourceMode"
+        static let enabledProviders = "enabledProviders"
+        static let providerRegistration = "providerRegistration"
+        static let menuBarShowsSources = "menuBarShowsSources"
         static let analyticsConsent = "analyticsConsent"
         static let analyticsConsentAnswered = "analyticsConsentAnswered"
     }
@@ -187,10 +196,17 @@ public final class AppSettings: ObservableObject {
             && menuBarMetric.supportsRatio
     }
 
-    public init(defaults: UserDefaults = .standard,
-                codexInstalled: Bool = false) {
+    private static func migratedProviders(legacyMode: String?) -> Set<UsageProvider> {
+        switch legacyMode {
+        case "claudeOnly": return [.claude]
+        case "cursorOnly": return [.cursor]
+        case "codexOnly": return [.codex]
+        default: return UsageProvider.legacyDefaults
+        }
+    }
+
+    public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        self.codexInstalled = codexInstalled
         // 初回起動時は「入れるだけで常駐」を実現するため、ログイン起動を既定 ON にする。
         let firstLaunch = !defaults.bool(forKey: Keys.hasLaunchedBefore)
         if firstLaunch {
@@ -224,11 +240,18 @@ public final class AppSettings: ObservableObject {
             ?? .system
         displayCurrency = DisplayCurrency(rawValue: defaults.string(forKey: Money.currencyKey) ?? "")
             ?? .usd
-        costSourceMode = CostSourceMode.resolved(
-            CostSourceMode(rawValue: defaults.string(forKey: Keys.costSourceMode) ?? "") ?? .combined,
-            codexInstalled: codexInstalled)
-        costModelBreakdownMode = CostModelBreakdownMode(
-            rawValue: defaults.string(forKey: Keys.costModelBreakdownMode) ?? "") ?? .combined
+        let legacyMode = defaults.string(forKey: Keys.legacyCostSourceMode)
+        let stored = Set((defaults.stringArray(forKey: Keys.enabledProviders) ?? [])
+            .compactMap(UsageProvider.init(rawValue:)))
+        enabledProviders = stored.isEmpty ? Self.migratedProviders(legacyMode: legacyMode) : stored
+        menuBarShowsSources = defaults.object(forKey: Keys.menuBarShowsSources) == nil
+            ? legacyMode == "sideBySide" : defaults.bool(forKey: Keys.menuBarShowsSources)
+        let registration = ProviderRegistration(
+            rawValue: defaults.string(forKey: Keys.providerRegistration) ?? "")
+            ?? (firstLaunch ? .pending : .review)
+        providerRegistration = registration
+        // 答える前に終了すると次回は「既存ユーザー」に見えるので、初回の判定をここで確定させる。
+        defaults.set(registration.rawValue, forKey: Keys.providerRegistration)
         claudeDirectory = defaults.string(forKey: Keys.claudeDirectory) ?? Self.defaultClaudeDirectory
         // 旧バージョンは budgetLimit/dailyBudgetLimit を常に USD で保存していた。USD 以外の
         // 表示通貨のユーザーだけ、一度だけネイティブ単位へ変換する。self のプロパティは

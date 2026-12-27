@@ -3,11 +3,15 @@ import Foundation
 public struct CostSnapshot: Sendable, Equatable {
     public var daily: [String: Double]
     public var byModel: [String: Double]
+    /// `byModel` に無いモデルがここにだけあるのは、単価が分からず金額を出せない利用。
+    public var tokensByModel: [String: TokenUsage]
     public var health: Health = .ok
 
-    public init(daily: [String: Double] = [:], byModel: [String: Double] = [:], health: Health = .ok) {
+    public init(daily: [String: Double] = [:], byModel: [String: Double] = [:],
+                tokensByModel: [String: TokenUsage] = [:], health: Health = .ok) {
         self.daily = daily
         self.byModel = byModel
+        self.tokensByModel = tokensByModel
         self.health = health
     }
 
@@ -26,6 +30,7 @@ public struct CostSnapshot: Sendable, Equatable {
         /// 「サインインし直す」以外に回復手段が無い。
         case credentialsRejected
         case remoteUnavailable
+        case historyUnreadable
 
         /// 1 行で収まる長さに保つ。「金額が実際より低い」ことは注記しない——劣化していれば
         /// 可能性ではなく確実にそうなので、代わりに直し方（何をすれば戻るか）を書く。
@@ -39,13 +44,15 @@ public struct CostSnapshot: Sendable, Equatable {
                 return "サインイン切れ。サインアウトして再サインインしてください"
             case .remoteUnavailable:
                 return "使用量 API に接続できません"
+            case .historyUnreadable:
+                return "使用履歴を読み取れません"
             }
         }
 
         public var isRecoverableBySignIn: Bool {
             switch self {
             case .signedOut, .credentialsRejected: return true
-            case .remoteUnavailable: return false
+            case .remoteUnavailable, .historyUnreadable: return false
             }
         }
     }
@@ -69,8 +76,7 @@ public struct CostSnapshot: Sendable, Equatable {
 
 /// Claude/retok に加えて合算する二次コスト源のための共通面。
 public protocol CostDriver: Sendable {
-    var id: String { get }
-    var displayName: String { get }
+    var provider: UsageProvider { get }
     var isAvailable: Bool { get }
     var signInBundleID: String? { get }
     func snapshot(from: String, to: String) async -> CostSnapshot
@@ -78,6 +84,8 @@ public protocol CostDriver: Sendable {
 }
 
 public extension CostDriver {
+    public var id: String { provider.rawValue }
+    public var displayName: String { provider.displayName }
     public var signInBundleID: String? { nil }
 
     public func dailyCosts(from: String, to: String) async -> [String: Double] {
