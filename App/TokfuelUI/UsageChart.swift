@@ -151,7 +151,8 @@ struct UsageChart: View {
 
     /// 1 ドル未満の目盛りを整数に丸めると「$0」が並ぶので、端数があるときだけ小数で出す。
     nonisolated static func axisLabel(_ amount: Double, currency: DisplayCurrency, rate: Double) -> String {
-        if currency == .usd || rate <= 0, amount != amount.rounded() { return String(format: "$%.2f", amount) }
+        let shown = rate > 0 ? currency : .usd
+        if shown != .jpy, amount != amount.rounded() { return shown.symbol + String(format: "%.2f", amount) }
         return Money.formatAxis(amount, currency: currency, rate: rate)
     }
 }

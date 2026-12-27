@@ -133,7 +133,8 @@ public enum ScreenshotRenderer {
             FixtureSource(agent: agent, reading: SourceReading(entries: all.filter { $0.agent == agent }))
         }
         if let problem {
-            sources.append(FixtureSource(agent: .cursor, reading: SourceReading(problem: problem)))
+            sources.append(FixtureSource(agent: .cursor, reading: SourceReading(
+                problem: problem, lastSuccess: now.addingTimeInterval(-86_400 * 2))))
         }
         let store = UsageStore(settings: settings, defaults: defaults, sources: sources, now: { now })
         store.refresh()

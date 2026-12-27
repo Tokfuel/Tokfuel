@@ -62,7 +62,7 @@ public final class StatusMenu: NSObject, NSMenuDelegate {
                 ? "\(agent.displayName) にサインイン…" : "\(agent.displayName) を取得できません"
             let item = item(title, #selector(resolveProblem))
             item.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: "注意")
-            item.toolTip = problem.message
+            item.toolTip = store.problemDescription(for: agent)
             item.isEnabled = problem.isResolvedBySigningIn
             menu.addItem(item)
         }

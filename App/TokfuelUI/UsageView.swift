@@ -54,7 +54,8 @@ public struct UsageView: View {
             if let problem = store.problems[agent] {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
-                    Text("\(agent.displayName): \(problem.message)")
+                    Text("\(agent.displayName): \(store.problemDescription(for: agent) ?? "")")
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     if problem.isResolvedBySigningIn {
                         Button("\(agent.displayName) を開く") { CursorApp.open() }

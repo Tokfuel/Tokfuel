@@ -120,30 +120,30 @@ struct ArchitectureEN: StaticPage {
                         Code("CursorDashboardService")
                         " — when Cursor is installed and signed in, calls Cursor's own "
                         "dashboard usage API using the session token Cursor already "
-                        "keeps in its local state.vscdb. Falls back to a local SQLite "
-                        "token snapshot when signed out or offline."
+                        "keeps in its local state.vscdb. If that fails, shows "
+                        "what it fetched before."
                     }
                 }
                 ListItem {
                     Text {
                         Code("CursorPricingService")
                         " — fetches Cursor's own published price table once a day to "
-                        "price fallback-path usage. Never guesses a rate for an unpriced "
+                        "price usage that has no amount. Never guesses a rate for an unpriced "
                         "model; it's shown as unpriced instead."
                     }
                 }
                 ListItem {
                     Text {
                         Code("ExchangeRateService")
-                        " — fetches the USD→JPY rate from Frankfurter once a day, only "
-                        "when JPY display is enabled."
+                        " — fetches rates from Frankfurter once a day, unless "
+                        "amounts are shown in US dollars."
                     }
                 }
                 ListItem {
                     Text {
                         Code("UpdateChecker")
                         " — polls GitHub Releases for a newer version at launch and "
-                        "then every 24 hours; downloads only when you click Update."
+                        "then every hour; downloads only when you click Update."
                     }
                 }
                 ListItem {

@@ -54,10 +54,10 @@ public final class UpdateChecker: ObservableObject {
     public func startPeriodicChecks() {
         guard timer == nil else { return }
         Task { await self.checkForUpdate() }
-        timer = Timer.scheduledTimer(withTimeInterval: 24 * 60 * 60, repeats: true) { _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 60 * 60, repeats: true) { _ in
             Task { @MainActor in await UpdateChecker.shared.checkForUpdate() }
         }
-        timer?.tolerance = 60 * 60   // 定刻性は不要 — システムに起床をまとめさせる
+        timer?.tolerance = 5 * 60   // 定刻性は不要 — システムに起床をまとめさせる
     }
 
     public func checkForUpdate() async {

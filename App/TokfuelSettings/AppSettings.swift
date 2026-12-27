@@ -33,17 +33,28 @@ public final class AppSettings: ObservableObject {
         if included { excludedAgents.remove(agent) } else { excludedAgents.insert(agent) }
     }
 
-    /// レート未取得（`rate <= 0`）のときは変換すると誤った値を確定保存しかねないため、
-    /// 何もせず据え置く（次に切り替えたときにレートが揃っていれば変換される）。
     @Published public var displayCurrency: DisplayCurrency {
         didSet {
             persist(displayCurrency.rawValue, forKey: Money.currencyKey)
-            guard oldValue != displayCurrency else { return }
-            let rate = Money.currentRate(in: defaults)
-            guard rate > 0 else { return }
-            budgetLimit = Money.convert(budgetLimit, from: oldValue, to: displayCurrency, rate: rate)
-            dailyBudgetLimit = Money.convert(dailyBudgetLimit, from: oldValue, to: displayCurrency, rate: rate)
+            convertLimits()
         }
+    }
+
+    /// 上限の額がどの通貨で書かれているか。切り替えた直後はレートが無く換算できないことがあり、
+    /// 届くまでは元の通貨のまま扱う（500 ドルの上限を 500 円と読むと、すぐに超過の通知が出る）。
+    @Published public private(set) var limitCurrency: DisplayCurrency {
+        didSet { defaults.set(limitCurrency.rawValue, forKey: Keys.limitCurrency) }
+    }
+
+    /// 通貨を変えたときと、レートが届いたときに呼ぶ。
+    public func convertLimits() {
+        guard limitCurrency != displayCurrency,
+              let monthly = Money.convert(budgetLimit, from: limitCurrency, to: displayCurrency, in: defaults),
+              let daily = Money.convert(dailyBudgetLimit, from: limitCurrency, to: displayCurrency, in: defaults)
+        else { return }
+        limitCurrency = displayCurrency
+        budgetLimit = monthly
+        dailyBudgetLimit = daily
     }
 
     @Published public var claudeDirectory: String {
@@ -61,6 +72,10 @@ public final class AppSettings: ObservableObject {
     }
     @Published public var budgetAlertStyle: BudgetAlertStyle {
         didSet { persist(budgetAlertStyle.rawValue, forKey: Keys.budgetAlertStyle) }
+    }
+
+    @Published public var playsBudgetSound: Bool {
+        didSet { persist(playsBudgetSound, forKey: Keys.playsBudgetSound) }
     }
 
     /// OFF にした事実は意図的に記録しない（オプトアウト後は 1 バイトも書かない）。
@@ -90,7 +105,8 @@ public final class AppSettings: ObservableObject {
         static let claudeDirectory = "claudeDirectory"
         static let budgetLimit = "budgetLimit"
         static let dailyBudgetLimit = "dailyBudgetLimit"
-        static let budgetLimitCurrencyMigrated = "budgetLimitCurrencyMigrated"
+        static let limitCurrency = "budgetLimitCurrency"
+        static let playsBudgetSound = "playsBudgetSound"
         static let budgetWarnPercent = "budgetWarnPercent"
         static let budgetAlertStyle = "budgetAlertStyle"
         static let analyticsConsent = "analyticsConsent"
@@ -99,6 +115,7 @@ public final class AppSettings: ObservableObject {
         static let legacyRepresentation = "menuBarRepresentation"
         static let legacyDisplay = "menuBarDisplay"
         static let legacySourceMode = "costSourceMode"
+        static let legacyLimitMigrated = "budgetLimitCurrencyMigrated"
     }
 
     public static var defaultClaudeDirectory: String {
@@ -108,11 +125,12 @@ public final class AppSettings: ObservableObject {
         URL(fileURLWithPath: (claudeDirectory as NSString).expandingTildeInPath)
     }
 
-    public var budgetLimitUSD: Double {
-        Money.convert(budgetLimit, from: displayCurrency, to: .usd, rate: Money.currentRate(in: defaults))
-    }
-    public var dailyBudgetLimitUSD: Double {
-        Money.convert(dailyBudgetLimit, from: displayCurrency, to: .usd, rate: Money.currentRate(in: defaults))
+    public var budgetLimitUSD: Double { limitUSD(budgetLimit) }
+    public var dailyBudgetLimitUSD: Double { limitUSD(dailyBudgetLimit) }
+
+    private func limitUSD(_ limit: Double) -> Double {
+        let rate = Money.rate(for: limitCurrency, in: defaults)
+        return rate > 0 ? limit / rate : limit
     }
 
     public init(defaults: UserDefaults = .standard) {
@@ -131,15 +149,23 @@ public final class AppSettings: ObservableObject {
         } else {
             excludedAgents = Self.migratedExclusions(mode: defaults.string(forKey: Keys.legacySourceMode))
         }
-        displayCurrency = DisplayCurrency(rawValue: defaults.string(forKey: Money.currencyKey) ?? "") ?? .usd
+        let currency = Money.currentCurrency(in: defaults)
+        displayCurrency = currency
+        // 旧バージョンは上限を米ドルで保存し、換算を済ませた印だけを残していた。
+        limitCurrency = DisplayCurrency(rawValue: defaults.string(forKey: Keys.limitCurrency) ?? "")
+            ?? (defaults.bool(forKey: Keys.legacyLimitMigrated) ? currency : .usd)
         claudeDirectory = defaults.string(forKey: Keys.claudeDirectory) ?? Self.defaultClaudeDirectory
-        (budgetLimit, dailyBudgetLimit) = Self.migratedLimits(defaults)
+        budgetLimit = defaults.double(forKey: Keys.budgetLimit)
+        dailyBudgetLimit = defaults.double(forKey: Keys.dailyBudgetLimit)
         let warn = defaults.integer(forKey: Keys.budgetWarnPercent)
         budgetWarnPercent = (50...99).contains(warn) ? warn : 80
         budgetAlertStyle = BudgetAlertStyle(
             rawValue: defaults.string(forKey: Keys.budgetAlertStyle) ?? "") ?? .notification
+        playsBudgetSound = defaults.object(forKey: Keys.playsBudgetSound) == nil
+            ? true : defaults.bool(forKey: Keys.playsBudgetSound)
         eventLogEnabled = UsageEventLog.isEnabled(in: defaults)
         analyticsConsent = defaults.bool(forKey: Keys.analyticsConsent)
+        convertLimits()
     }
 
     private static func migratedMenuBarValue(_ defaults: UserDefaults) -> MenuBarValue {
@@ -159,27 +185,6 @@ public final class AppSettings: ObservableObject {
         default: return []
         }
         return Set(Agent.allCases).subtracting([only])
-    }
-
-    /// 旧バージョンは上限を常に USD で保存していた。USD 以外の表示通貨のユーザーだけ、
-    /// 一度だけ表示通貨の単位へ変換する。
-    private static func migratedLimits(_ defaults: UserDefaults) -> (monthly: Double, daily: Double) {
-        let monthly = defaults.double(forKey: Keys.budgetLimit)
-        let daily = defaults.double(forKey: Keys.dailyBudgetLimit)
-        guard !defaults.bool(forKey: Keys.budgetLimitCurrencyMigrated) else { return (monthly, daily) }
-        let currency = DisplayCurrency(rawValue: defaults.string(forKey: Money.currencyKey) ?? "") ?? .usd
-        guard currency != .usd, monthly > 0 || daily > 0 else {
-            defaults.set(true, forKey: Keys.budgetLimitCurrencyMigrated)
-            return (monthly, daily)
-        }
-        let rate = Money.currentRate(in: defaults)
-        guard rate > 0 else { return (monthly, daily) }
-        let converted = (Money.convert(monthly, from: .usd, to: currency, rate: rate),
-                         Money.convert(daily, from: .usd, to: currency, rate: rate))
-        defaults.set(converted.0, forKey: Keys.budgetLimit)
-        defaults.set(converted.1, forKey: Keys.dailyBudgetLimit)
-        defaults.set(true, forKey: Keys.budgetLimitCurrencyMigrated)
-        return converted
     }
 
     private func persist(_ value: Any?, forKey key: String) {

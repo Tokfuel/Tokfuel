@@ -49,10 +49,13 @@ public protocol UsageSource: Sendable {
 public struct SourceReading: Sendable {
     public var entries: [UsageEntry]
     public var problem: SourceProblem?
+    /// 取得に失敗しているとき、`entries` がいつの時点のものか。
+    public var lastSuccess: Date?
 
-    public init(entries: [UsageEntry] = [], problem: SourceProblem? = nil) {
+    public init(entries: [UsageEntry] = [], problem: SourceProblem? = nil, lastSuccess: Date? = nil) {
         self.entries = entries
         self.problem = problem
+        self.lastSuccess = lastSuccess
     }
 }
 

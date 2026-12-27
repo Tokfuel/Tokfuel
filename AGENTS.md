@@ -42,21 +42,20 @@ UT [`UnitTests/`](App/Tests/UnitTests/)、IT [`IntegrationTests/`](App/Tests/Int
 
 1. **ローカルオンリー**：Claude / Cursor / Codex 由来の利用データ（プロンプト、transcript、
    コスト、パスなど）を Mac の外に出さない。例外はオーナー承認済みの次だけ。
-   1. ユーザーが JPY 表示を有効にしたときは、`ExchangeRateService` が Frankfurter API から
-      USD→JPY レートを 1 日 1 回取得する（リクエストに使用状況データは載らない）。
+   1. ユーザーが米ドル以外の表示を選んだときは、`ExchangeRateService` が Frankfurter API から
+      対応通貨のレートを 1 日 1 回取得する（リクエストに使用状況データは載らない）。
    2. Mac に Cursor を検出したときは、`CursorPricingService` が Cursor 自身が公開している
       価格表（`cursor.com/docs/models-and-pricing`）を 1 日 1 回取得して Cursor のコスト推定を
       補正する。使用状況データは送らず、単なるページ取得にとどまる。`CursorPricing` は
       ハードコードした価格を持たず、価格を引けないモデル（未取得か、表に見つからない場合）は
-      当て推量のレートではなく $0 として計上する。
+      当て推量のレートを使わず、金額なしとして扱う。
    3. Cursor がインストール済みでサインインもされているときは、`CursorDashboardService` が
       Cursor のダッシュボード使用量 API（`api2.cursor.sh`）を呼ぶ。認証には Cursor がローカルの
       `state.vscdb` に保存済みのセッショントークンをそのまま使う。リクエストに載るのはこの
       認証ヘッダと日付範囲だけで、プロンプトやローカルのトランスクリプトは送らない。失敗した
-      場合はローカル SQLite のトークンスナップショットへフォールバックする（Cursor 3.x では
-      空のことが多い）。
+      場合は、前回までに取得した分をいつの時点のものか添えて表示する。
    4. `UpdateChecker` が公開の GitHub Releases API
-      （`api.github.com/repos/Tokfuel/Tokfuel/releases/latest`）を起動時に 1 回、以後 24 時間
+      （`api.github.com/repos/Tokfuel/Tokfuel/releases/latest`）を起動時に 1 回、以後 1 時間
       ごとにポーリングして新しいバージョンを検知する。リリースアセットのダウンロードは、
       ユーザーがメニューの「アップデート」を選んだときだけ GitHub から
       行う。これらのリクエストに使用状況データ、トランスクリプト、識別子は載らない。

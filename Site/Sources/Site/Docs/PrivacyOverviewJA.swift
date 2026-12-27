@@ -21,9 +21,9 @@ struct PrivacyOverviewJA: StaticPage {
                 ListItem {
                     Text {
                         Code("ExchangeRateService")
-                        " — JPY 表示を有効にしたときだけ、1 日 1 回 "
+                        " — 米ドル以外を表示するときだけ、1 日 1 回 "
                         Link("Frankfurter", target: "https://frankfurter.dev")
-                        " から USD→JPY レートを取得する。リクエストに利用状況データは"
+                        " から為替レートを取得する。リクエストに利用状況データは"
                         "載らない。"
                     }
                 }
@@ -43,14 +43,14 @@ struct PrivacyOverviewJA: StaticPage {
                         "Cursor がローカルに保持済みのセッショントークンを使って "
                         "Cursor 自身のダッシュボード使用量 API を呼ぶ。リクエストに"
                         "載るのは認証ヘッダと日付範囲だけで、プロンプトやトランスクリプト"
-                        "は送らない。失敗時はローカル SQLite のトークンスナップショット"
-                        "へフォールバックする。"
+                        "は送らない。失敗したときは、前回までに取得した"
+                        "分を表示する。"
                     }
                 }
                 ListItem {
                     Text {
                         Code("UpdateChecker")
-                        " — 起動時と以後 24 時間ごとに、公開の GitHub Releases API を"
+                        " — 起動時と以後 1 時間ごとに、公開の GitHub Releases API を"
                         "ポーリングして新しいバージョンを検知する。リリースアセットの"
                         "ダウンロードはアップデートボタンを押したときだけ。これらの"
                         "リクエストに利用状況データ・トランスクリプト・識別子は載らない。"

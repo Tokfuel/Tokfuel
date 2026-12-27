@@ -76,7 +76,7 @@ struct UsageGuideJA: StaticPage {
 
             Text("""
             新しいバージョンがあると、メニューにアップデートの項目が \
-            出る。検知は起動時と以後 24 時間ごとの GitHub Releases ポーリング。 \
+            出る。検知は起動時と以後 1 時間ごとの GitHub Releases ポーリング。 \
             ダウンロードは項目を選んだときだけ。
             """)
             .foregroundStyle(.secondary)

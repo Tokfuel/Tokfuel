@@ -14,10 +14,10 @@ struct MoneyFormattingTests {
     private func withJPY(rate: Double?, _ body: () -> Void) {
         let defaults = UserDefaults.standard
         defaults.set(DisplayCurrency.jpy.rawValue, forKey: Money.currencyKey)
-        if let rate { defaults.set(rate, forKey: Money.rateKey) }
+        if let rate { defaults.set(rate, forKey: Money.rateKey(for: .jpy)) }
         defer {
             defaults.removeObject(forKey: Money.currencyKey)
-            defaults.removeObject(forKey: Money.rateKey)
+            defaults.removeObject(forKey: Money.rateKey(for: .jpy))
         }
         body()
     }
@@ -52,6 +52,14 @@ struct MoneyFormattingTests {
         #expect(Money.formatAxis(10_000, currency: .jpy, rate: 150) == "¥1万")
         #expect(Money.formatAxis(25_000, currency: .jpy, rate: 150) == "¥2.5万")
         #expect(Money.formatAxis(12, currency: .usd, rate: 0) == "$12")
+    }
+
+    @Test func 通貨ごとの記号と小数で書く() {
+        #expect(Money.format(10, currency: .eur, rate: 0.9) == "€9.00")
+        #expect(Money.format(200, currency: .gbp, rate: 0.8) == "£160")
+        #expect(Money.format(10, currency: .cny, rate: 7) == "CN¥70.00")
+        #expect(Money.format(10, currency: .eur, rate: 0) == "$10.00")
+        #expect(Money.formatAxis(12, currency: .eur, rate: 0.9) == "€12")
     }
 
     @Test func 表の金額は桁がそろう() {

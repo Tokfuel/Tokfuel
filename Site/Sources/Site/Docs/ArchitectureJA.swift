@@ -118,30 +118,29 @@ struct ArchitectureJA: StaticPage {
                         Code("CursorDashboardService")
                         " — Cursor がインストール済みでサインインもされていれば、"
                         "Cursor が state.vscdb に保持済みのセッショントークンを使って "
-                        "Cursor 自身のダッシュボード使用量 API を呼ぶ。サインアウトや "
-                        "オフライン時はローカル SQLite のトークンスナップショットへ "
-                        "フォールバックする。"
+                        "Cursor 自身のダッシュボード使用量 API を呼ぶ。失敗したときは、 "
+                        "前回までに取得した分を表示する。"
                     }
                 }
                 ListItem {
                     Text {
                         Code("CursorPricingService")
                         " — Cursor 自身が公開する価格表を 1 日 1 回取得し、"
-                        "フォールバック経路の利用を補正する。価格を引けないモデルは "
+                        "金額の無い利用を補う。価格を引けないモデルは "
                         "当て推量のレートを使わず、単価不明として扱う。"
                     }
                 }
                 ListItem {
                     Text {
                         Code("ExchangeRateService")
-                        " — JPY 表示を有効にしたときだけ、Frankfurter から USD→JPY "
+                        " — 米ドル以外を表示するときだけ、Frankfurter から "
                         "レートを 1 日 1 回取得する。"
                     }
                 }
                 ListItem {
                     Text {
                         Code("UpdateChecker")
-                        " — 起動時と以後 24 時間ごとに GitHub Releases をポーリングし、"
+                        " — 起動時と以後 1 時間ごとに GitHub Releases をポーリングし、"
                         "新しいバージョンを検知する。リリースアセットのダウンロードは "
                         "アップデートボタンを押したときだけ。"
                     }

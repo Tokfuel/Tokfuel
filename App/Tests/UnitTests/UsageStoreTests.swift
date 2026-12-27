@@ -80,6 +80,16 @@ struct UsageStoreTests {
         #expect(mixed.problems == [.cursor: .signedOut])
     }
 
+    @Test func 失敗中はいつまでの分かを添える() async {
+        let store = makeStore([StubSource(agent: .cursor, reading: SourceReading(
+            entries: [entry(.cursor, 2)], problem: .signedOut, lastSuccess: now))])
+        await store.refresh().value
+        #expect(store.todayCost == 2)
+        #expect(!store.isCostUnknown)
+        #expect(store.problemDescription(for: .cursor)?.contains("7月16日") == true)
+        #expect(store.problemDescription(for: .claude) == nil)
+    }
+
     @Test func 棒を選ぶとひとつ細かい期間に入る() async {
         let store = makeStore([StubSource(agent: .claude, reading: SourceReading(entries: [entry(.claude, daysAgo: 2, 1)]))])
         await store.refresh().value
@@ -178,27 +188,56 @@ struct AppSettingsTests {
     /// 円で決めた上限が、レートの更新だけで勝手に動かないこと。
     @Test func 円の上限はレート更新後も変わらない() {
         let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
-        defaults.set(150.0, forKey: Money.rateKey)
+        defaults.set(150.0, forKey: Money.rateKey(for: .jpy))
         let settings = AppSettings(defaults: defaults)
         settings.budgetLimit = 30
         settings.displayCurrency = .jpy
         #expect(settings.budgetLimit == 4500)
-        defaults.set(151.2, forKey: Money.rateKey)
+        defaults.set(151.2, forKey: Money.rateKey(for: .jpy))
         #expect(settings.budgetLimit == 4500)
         #expect(settings.budgetLimitUSD == 4500 / 151.2)
     }
 
-    @Test func レート未取得なら上限を換算しない() {
-        let settings = makeSettings()
+    /// 換算できないまま通貨だけ変えると、30 ドルの上限が 30 円になり、すぐに超過と判定される。
+    @Test func レートが届くまで上限は元の通貨のまま扱う() {
+        let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
+        let settings = AppSettings(defaults: defaults)
         settings.budgetLimit = 30
+        settings.displayCurrency = .eur
+        #expect(settings.limitCurrency == .usd)
+        #expect(settings.budgetLimitUSD == 30)
+
+        defaults.set(0.9, forKey: Money.rateKey(for: .eur))
+        settings.convertLimits()
+        #expect(settings.limitCurrency == .eur)
+        #expect(settings.budgetLimit == 27)
+    }
+
+    @Test func 米ドルを挟まない切り替えも換算する() {
+        let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
+        defaults.set(150.0, forKey: Money.rateKey(for: .jpy))
+        defaults.set(0.9, forKey: Money.rateKey(for: .eur))
+        let settings = AppSettings(defaults: defaults)
         settings.displayCurrency = .jpy
-        #expect(settings.budgetLimit == 30)
+        settings.budgetLimit = 1500
+        settings.displayCurrency = .eur
+        #expect(settings.budgetLimit == 9)
+    }
+
+    @Test func 換算済みの旧上限はそのまま使う() {
+        let settings = makeSettings {
+            $0.set("jpy", forKey: Money.currencyKey)
+            $0.set(150.0, forKey: Money.rateKey(for: .jpy))
+            $0.set(4500.0, forKey: "budgetLimit")
+            $0.set(true, forKey: "budgetLimitCurrencyMigrated")
+        }
+        #expect(settings.budgetLimit == 4500)
     }
 
     @Test func ドルで保存された旧上限を一度だけ円に直す() {
         let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
         defaults.set(DisplayCurrency.jpy.rawValue, forKey: Money.currencyKey)
-        defaults.set(150.0, forKey: Money.rateKey)
+        defaults.set(150.0, forKey: Money.rateKey(for: .jpy))
         defaults.set(10.0, forKey: "budgetLimit")
         #expect(AppSettings(defaults: defaults).budgetLimit == 1500)
         #expect(AppSettings(defaults: defaults).budgetLimit == 1500)
@@ -261,3 +300,27 @@ struct ScreenshotRendererTests {
     }
 }
 #endif
+
+struct ExchangeRateServiceTests {
+    @Test func 対応する通貨のレートをまとめて1日1回だけ取る() async {
+        let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
+        defaults.set("eur", forKey: Money.currencyKey)
+        let perform: HTTPClient.Performer = { request in
+            let body = #"{"rates":{"JPY":150,"EUR":0.9,"GBP":0.8,"CNY":7}}"#
+            return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil,
+                                                    headerFields: nil)!)
+        }
+        #expect(await ExchangeRateService.refreshIfNeeded(defaults: defaults, perform: perform))
+        #expect(Money.rate(for: .gbp, in: defaults) == 0.8)
+        #expect(await !ExchangeRateService.refreshIfNeeded(defaults: defaults, perform: perform))
+    }
+
+    @Test func 米ドルのままなら通信しない() async {
+        let defaults = UserDefaults(suiteName: "tokfuel-tests-\(UUID())")!
+        let fetched = await ExchangeRateService.refreshIfNeeded(defaults: defaults) { _ in
+            Issue.record("通信してはいけない")
+            throw URLError(.unknown)
+        }
+        #expect(!fetched)
+    }
+}

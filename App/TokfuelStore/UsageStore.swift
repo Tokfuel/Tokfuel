@@ -7,6 +7,7 @@ import TokfuelSettings
 public final class UsageStore: ObservableObject {
     @Published public private(set) var ledger = UsageLedger.empty
     @Published public private(set) var problems: [Agent: SourceProblem] = [:]
+    @Published private var lastSuccesses: [Agent: Date] = [:]
     /// 一度も読み終えていない間だけ「読み込み中」を出し、以後の更新は静かに差し替える。
     @Published public private(set) var hasLoaded = false
 
@@ -80,8 +81,17 @@ public final class UsageStore: ObservableObject {
             guard generation == self.generation else { return }
             self.ledger = ledger
             self.problems = readings.compactMapValues(\.problem)
+            self.lastSuccesses = readings.compactMapValues(\.lastSuccess)
             self.hasLoaded = true
         }
+    }
+
+    /// 失敗している間も前回までの金額は出し続けるので、それがいつの数字かを添える。
+    public func problemDescription(for agent: Agent) -> String? {
+        guard let problem = problems[agent] else { return nil }
+        guard let date = lastSuccesses[agent] else { return "\(problem.message)。" }
+        let format = Date.FormatStyle(locale: Locale(identifier: "ja_JP")).month().day().hour().minute()
+        return "\(problem.message)。\(date.formatted(format)) までの分を表示しています。"
     }
 
     // 日付が変わると「今日」が動くので、値を覚えずそのつど今の時刻から求める。

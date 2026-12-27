@@ -53,9 +53,10 @@
   Claude Code は 30 日を過ぎた履歴を消します。Tokfuel は集計に必要な項目だけを最長 2 年残すので、
   先月との比較や今年の合計が減りません。会話の内容は残しません。
 
-- 💱 **ドルと円**
+- 💱 **5 つの通貨**
 
-  円は [Frankfurter](https://frankfurter.dev) のレート（1 日 1 回取得）で換算します。
+  米ドル、日本円、ユーロ、英ポンド、人民元で表示できます。米ドル以外は
+  [Frankfurter](https://frankfurter.dev) のレート（1 日 1 回取得）で換算します。
 
 ### 対応するエージェント
 
@@ -80,10 +81,10 @@
 
 | 通信先 | いつ | 送るもの |
 |---|---|---|
-| GitHub Releases | 起動時と 24 時間ごと | なし（更新の確認だけ） |
+| GitHub Releases | 起動時と 1 時間ごと | なし（更新の確認だけ） |
 | Cursor の使用量 API | Cursor にサインインしているとき | Cursor の認証情報と日付の範囲 |
 | Cursor の価格表 | Cursor があるとき、1 日 1 回 | なし |
-| Frankfurter | 円表示のとき、1 日 1 回 | なし |
+| Frankfurter | 米ドル以外の表示のとき、1 日 1 回 | なし |
 | Firebase Crashlytics | 配布版がクラッシュしたとき | クラッシュの診断情報 |
 | Firebase Analytics | 配布版で、設定で許可したときだけ | アプリの操作（匿名） |
 

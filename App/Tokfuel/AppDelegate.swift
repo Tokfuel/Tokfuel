@@ -42,7 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return [
             TranscriptSource.claude(directory: settings.claudeDirectoryURL, storage: storage),
             TranscriptSource.codex(home: home, storage: storage),
-            CursorSource(),
+            CursorSource(storage: storage),
             OpenCodeSource(home: home),
             TranscriptSource.copilot(home: home, storage: storage),
             TranscriptSource.grok(home: home, storage: storage),
@@ -68,7 +68,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         watch()
         store.refresh()
         timer = Timer.scheduledTimer(withTimeInterval: Self.refreshInterval, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.store.refresh() }
+            Task { @MainActor in
+                self?.store.refresh()
+                // 常駐したまま日をまたぐので、起動時だけでなくここでもその日のレートを取る。
+                if await ExchangeRateService.refreshIfNeeded() { self?.store.objectWillChange.send() }
+            }
         }
         timer?.tolerance = 60
         updater.startPeriodicChecks()
@@ -112,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .sink { [weak self] _ in
                 Task { @MainActor in
                     await ExchangeRateService.refreshIfNeeded()
+                    self?.settings.convertLimits()
                     self?.store.objectWillChange.send()
                 }
             }
@@ -180,7 +185,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         for case let (budget?, kind, key) in budgets {
             if let content = BudgetMonitor.notifyIfNeeded(
                 kind: kind, level: budget.level, spend: budget.spend, limit: budget.limit,
-                periodKey: key, style: settings.budgetAlertStyle) {
+                periodKey: key, style: settings.budgetAlertStyle,
+                playsSound: settings.playsBudgetSound) {
                 BudgetAlertWindow.shared.show(content) { [weak self] in self?.open(.budget) }
             }
         }

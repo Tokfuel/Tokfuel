@@ -51,6 +51,10 @@ private func withScratchDefaults(_ body: (UserDefaults) throws -> Void) rethrows
 
 @MainActor
 struct BudgetDeliveryTests {
+    @Test func 知らせないなら何も出さない() {
+        #expect(BudgetMonitor.delivery(for: .none, notificationsAvailable: true).isEmpty)
+    }
+
     @Test func 通知を選ぶと通知だけ() {
         #expect(BudgetMonitor.delivery(for: .notification, notificationsAvailable: true)
                 == BudgetMonitor.Delivery(notification: true, alertWindow: false))

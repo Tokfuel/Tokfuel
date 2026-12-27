@@ -77,7 +77,7 @@ struct UsageGuideEN: StaticPage {
 
             Text("""
             When a newer version exists, an update item appears in the \
-            menu. Detection polls GitHub Releases at launch and every 24 hours \
+            menu. Detection polls GitHub Releases at launch and every hour \
             after; the download starts only when you choose it.
             """)
             .foregroundStyle(.secondary)

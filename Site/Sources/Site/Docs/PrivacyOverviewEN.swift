@@ -21,8 +21,8 @@ struct PrivacyOverviewEN: StaticPage {
                 ListItem {
                     Text {
                         Code("ExchangeRateService")
-                        " — once a day, only if you enable JPY display, fetches the "
-                        "USD→JPY rate from "
+                        " — once a day, unless amounts are shown in US dollars, fetches "
+                        "exchange rates from "
                         Link("Frankfurter", target: "https://frankfurter.dev")
                         ". No usage data in the request."
                     }
@@ -42,14 +42,14 @@ struct PrivacyOverviewEN: StaticPage {
                         " — if Cursor is installed and you're signed in, calls Cursor's "
                         "own dashboard usage API using the session token Cursor already "
                         "keeps locally. Only an auth header and a date range are sent — "
-                        "never prompts or transcripts. Falls back to a local SQLite "
-                        "token snapshot on failure."
+                        "never prompts or transcripts. If that fails, shows "
+                        "what it fetched before."
                     }
                 }
                 ListItem {
                     Text {
                         Code("UpdateChecker")
-                        " — polls the public GitHub Releases API at launch and every 24 hours "
+                        " — polls the public GitHub Releases API at launch and every hour "
                         "to detect a new version. The release asset itself only "
                         "downloads when you choose Update in the menu. No usage data, "
                         "transcripts, or identifiers in these requests."

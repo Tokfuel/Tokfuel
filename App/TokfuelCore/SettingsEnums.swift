@@ -15,18 +15,19 @@ public enum MenuBarValue: String, CaseIterable, Identifiable, Sendable {
 }
 
 public enum BudgetAlertStyle: String, CaseIterable, Identifiable, Sendable {
-    case notification, alert, both
+    case none, notification, alert, both
 
     public var id: String { rawValue }
 
     public var label: String {
         switch self {
+        case .none: return "知らせない"
         case .notification: return "通知"
         case .alert: return "最前面のウインドウ"
         case .both: return "通知と最前面のウインドウ"
         }
     }
 
-    public var usesNotification: Bool { self != .alert }
-    public var usesAlertWindow: Bool { self != .notification }
+    public var usesNotification: Bool { self == .notification || self == .both }
+    public var usesAlertWindow: Bool { self == .alert || self == .both }
 }

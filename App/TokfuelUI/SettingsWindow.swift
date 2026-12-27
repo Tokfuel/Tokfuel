@@ -143,7 +143,7 @@ struct SettingsPaneView: View {
         .fixedSize()
         .padding(.top, 8)
         LabeledContent("") {
-            note("日本円は、1 日 1 回取得する為替レートで換算します。")
+            note("米ドル以外は、1 日 1 回取得する為替レートで換算します。")
         }
     }
 
@@ -165,6 +165,10 @@ struct SettingsPaneView: View {
             }
             .fixedSize()
             LabeledContent("") {
+                Toggle("通知の音を鳴らす", isOn: $settings.playsBudgetSound)
+                    .disabled(!settings.budgetAlertStyle.usesNotification)
+            }
+            LabeledContent("") {
                 note("目安に達したときと、上限を超えたときに 1 回ずつ知らせます。")
             }
         }
@@ -174,7 +178,7 @@ struct SettingsPaneView: View {
     private func limitField(_ title: String, value: Binding<Double>) -> some View {
         LabeledContent(title) {
             HStack(spacing: 4) {
-                Text(Money.unitSymbol(currency: settings.displayCurrency, rate: Money.currentRate()))
+                Text(settings.limitCurrency.symbol)
                 TextField(title, value: value, format: .number)
                     .labelsHidden()
                     .multilineTextAlignment(.trailing)

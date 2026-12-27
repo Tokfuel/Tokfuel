@@ -55,9 +55,10 @@
   two years, so comparisons with last month and yearly totals don't shrink. It never stores
   conversation content.
 
-- 💱 **US dollars and Japanese yen**
+- 💱 **Five currencies**
 
-  Yen amounts use the daily rate from [Frankfurter](https://frankfurter.dev).
+  US dollars, Japanese yen, euros, British pounds, and Chinese yuan. Other than dollars,
+  amounts use the daily rate from [Frankfurter](https://frankfurter.dev).
 
 The app's interface is in Japanese.
 
@@ -86,10 +87,10 @@ Prompts and usage history never leave your Mac. Tokfuel connects only in these c
 
 | Destination | When | What is sent |
 |---|---|---|
-| GitHub Releases | At launch and every 24 hours | Nothing (update check only) |
+| GitHub Releases | At launch and every hour | Nothing (update check only) |
 | Cursor's usage API | When you're signed in to Cursor | Cursor's credentials and a date range |
 | Cursor's price table | Once a day, if Cursor is installed | Nothing |
-| Frankfurter | Once a day, when showing yen | Nothing |
+| Frankfurter | Once a day, unless showing US dollars | Nothing |
 | Firebase Crashlytics | When a distributed build crashes | Crash diagnostics |
 | Firebase Analytics | Distributed builds, only if you allow it | App actions (anonymous) |
 

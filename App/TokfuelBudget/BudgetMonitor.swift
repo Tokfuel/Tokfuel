@@ -95,7 +95,7 @@ public enum BudgetMonitor {
     @discardableResult
     public static func notifyIfNeeded(kind: Kind = .monthly, level: BudgetLevel,
                                       spend: Double, limit: Double, periodKey: String,
-                                      style: BudgetAlertStyle) -> BudgetAlertContent? {
+                                      style: BudgetAlertStyle, playsSound: Bool) -> BudgetAlertContent? {
         guard let delivery = deliveryIfNeeded(kind: kind, level: level,
                                               periodKey: periodKey, style: style),
               !delivery.isEmpty,
@@ -103,7 +103,7 @@ public enum BudgetMonitor {
         else { return nil }
 
         if delivery.notification {
-            post(kind: kind, level: level, message: message)
+            post(kind: kind, level: level, message: message, playsSound: playsSound)
         }
         if delivery.alertWindow {
             return BudgetAlertContent(kind: kind, level: level, spend: spend,
@@ -124,12 +124,12 @@ public enum BudgetMonitor {
             .requestAuthorization(options: [.alert, .sound]) { @Sendable _, _ in }
     }
 
-    private static func post(kind: Kind, level: BudgetLevel, message: Message) {
+    private static func post(kind: Kind, level: BudgetLevel, message: Message, playsSound: Bool) {
         guard notificationsAvailable else { return }
         let content = UNMutableNotificationContent()
         content.title = message.title
         content.body = message.body
-        content.sound = .default
+        content.sound = playsSound ? .default : nil
         let request = UNNotificationRequest(identifier: "budget-\(kind.rawValue)-\(level.rawValue)",
                                             content: content, trigger: nil)
         let kindKey = "budget-\(kind.rawValue)"
