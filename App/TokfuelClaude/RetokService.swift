@@ -82,6 +82,24 @@ public enum RetokService {
         return nil
     }
 
+    /// retok の `--days N` は「今から N×24 時間」なので、そのまま使うとモデル別やトークンに前日分が混ざり、
+    /// 日別の合計と食い違う。同梱の retok は編集できないため、窓の計算だけを差し替えて呼び出す。
+    static let launcher = """
+    import importlib.util, sys
+    from datetime import datetime, timezone
+    path, start = sys.argv.pop(1), float(sys.argv.pop(1))
+    spec = importlib.util.spec_from_file_location("retok", path)
+    retok = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(retok)
+    retok.timedelta = lambda days: datetime.now(timezone.utc) - datetime.fromtimestamp(start, timezone.utc)
+    retok.main()
+    """
+
+    static func windowStart(days: Int, now: Date = Date(), calendar: Calendar = .current) -> Date {
+        let today = calendar.startOfDay(for: now)
+        return calendar.date(byAdding: .day, value: -(days - 1), to: today) ?? today
+    }
+
     public static func run(days: Int, lang: String, projectsDir: URL? = nil, provider: String? = nil) async throws -> RetokReport {
         guard let script = Bundle.module.url(forResource: "retok", withExtension: "py") else {
             throw RetokError.scriptMissing
@@ -97,7 +115,9 @@ public enum RetokService {
             holder.install(process)
             defer { holder.clear() }
             process.executableURL = URL(fileURLWithPath: python)
-            var arguments = [script.path, "--json", "--days", "\(days)", "--lang", lang]
+            // -B が無いと署名済みのアプリバンドル内に __pycache__ を書き、署名を壊す。
+            var arguments = ["-B", "-c", launcher, script.path,
+                             "\(windowStart(days: days).timeIntervalSince1970)", "--json", "--days", "\(days)", "--lang", lang]
             if let projectsDir {
                 arguments += ["--dirs", projectsDir.path]
             }
