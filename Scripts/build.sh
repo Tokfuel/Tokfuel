@@ -20,10 +20,13 @@ cd "$PROJECT_DIR"
 swift build -c "$CONFIG" 2>&1
 
 echo "Packaging .app bundle..."
+# 組み立てに失敗したとき、使えていたアプリまで失わないよう、完成してから差し替える。
+STAGE_DIR="$(mktemp -d)"
+trap 'rm -rf "$STAGE_DIR"' EXIT
+package_tokfuel_app "$BUILD_DIR" "$STAGE_DIR/${APP_NAME}.app" "$PROJECT_DIR"
+codesign --force --sign - "$STAGE_DIR/${APP_NAME}.app" 2>/dev/null || true
 rm -rf "$APP_DIR"
-package_tokfuel_app "$BUILD_DIR" "$APP_DIR" "$PROJECT_DIR"
-
-codesign --force --sign - "$APP_DIR" 2>/dev/null || true
+ditto "$STAGE_DIR/${APP_NAME}.app" "$APP_DIR"
 
 echo "Installed to $APP_DIR"
 echo ""
