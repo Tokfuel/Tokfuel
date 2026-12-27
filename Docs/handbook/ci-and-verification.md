@@ -21,6 +21,7 @@ UI や配布に触れた変更では、必要に応じて `bash Scripts/build.sh
 | [ui-preview.yml](../../.github/workflows/ui-preview.yml) | ラベル `ui-preview 📸` | メニューバー、使用状況、設定などの画像プレビュー |
 | [bump-version.yml](../../.github/workflows/bump-version.yml) | 毎朝 5:00 / 手動 | 版を上げる PR を開く（定期実行は、前回のリリースからアプリが変わった日だけ） |
 | [release.yml](../../.github/workflows/release.yml) | `Info.plist` が main で変わったとき | 配布ビルド・起動確認・公証・GitHub Release |
+| [testflight.yml](../../.github/workflows/testflight.yml) | アプリが変わる変更が main に入ったとき / 手動 | sandbox 版を TestFlight へ配る（[testflight.md](testflight.md)） |
 
 `ci.yml` は path filter 付きのため、docs / Site だけの PR では Unit Test ジョブが走らない（未起動は Expected）。
 

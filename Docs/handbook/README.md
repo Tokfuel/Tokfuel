@@ -9,6 +9,7 @@
 |---|---|
 | [local-development.md](local-development.md) | クローン後のビルド・実行・スクリーンショット |
 | [ci-and-verification.md](ci-and-verification.md) | CI とローカル検証ゲート |
+| [testflight.md](testflight.md) | TestFlight への自動配布と、証明書の更新 |
 | [git-workflow.md](git-workflow.md) | ブランチ、コミット、Pull Request |
 | [feedback.md](feedback.md) | 利用者の声の受け取りから出荷まで |
 | [skills.md](skills.md) | Agent Skills の正本と symlink |

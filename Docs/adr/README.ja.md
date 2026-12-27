@@ -20,6 +20,7 @@ Tokfuel のアーキテクチャ決定の全体像。新規 ADR を追加・状�
 | 0001 | アプリ関連を App/ 配下に集約する | Accepted | 本体と `App/Tests/`（UT/IT/TestDocs/E2E）の親を `App/` に固定する | [0001-app-tree.ja.md](0001-app-tree/0001-app-tree.ja.md) |
 | 0002 | SPM を UI / Store / sources のレイヤーで分割する | Proposed | 取得→整形→表示に合わせ UI→Store→sources で割る | [0002-layer-spm-modules.ja.md](0002-layer-spm-modules/0002-layer-spm-modules.ja.md) |
 | 0003 | 使用履歴を自前の台帳に集計し、アカウントごとの残りとコストを見せる | Proposed | retok を外して Swift で集計し、残り、コスト、トークン数をアカウントごとに見せる | [0003-native-usage-ledger.ja.md](0003-native-usage-ledger/0003-native-usage-ledger.ja.md) |
+| 0004 | sandbox 版を TestFlight へ自動で配る | Proposed | DMG は残し、ホームを読み取り専用で読める sandbox 版を社内テスターに配る | [0004-testflight-sandbox-build.ja.md](0004-testflight-sandbox-build/0004-testflight-sandbox-build.ja.md) |
 
 ### 一覧の状態の見方
 
