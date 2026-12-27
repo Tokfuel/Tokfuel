@@ -84,6 +84,63 @@ struct UsageChart: View {
         }
     }
 
+    // 1 つの式にまとめると、CI のコンパイラが型を決めきれずに失敗する。
+
+    private var baseline: some ChartContent {
+        RuleMark(y: .value("基準", 0.0))
+            .foregroundStyle(Color.primary.opacity(0.08))
+            .lineStyle(StrokeStyle(lineWidth: 1))
+            .accessibilityHidden(true)
+    }
+
+    private func peakLine(_ peak: Double) -> some ChartContent {
+        RuleMark(y: .value("最大", peak))
+            .foregroundStyle(.quaternary)
+            .lineStyle(StrokeStyle(lineWidth: 0.75, dash: [3, 3]))
+            .annotation(position: .top, alignment: .trailing, spacing: 2) {
+                Text(format(peak))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            .accessibilityHidden(true)
+    }
+
+    /// 0 の区間を含む利用履歴で負の値へ沈み込まないよう、単調補間で滑らかな曲線にする。
+    @ChartContentBuilder
+    private func curve(_ point: Point, date: Date) -> some ChartContent {
+        let color: Color = store.seriesColor(for: point.colorKey)
+        let x = Double(point.index)
+        let fill = LinearGradient(colors: [color.opacity(0.20), color.opacity(0.0)],
+                                  startPoint: .top, endPoint: .bottom)
+        AreaMark(x: .value("日時", x), yStart: .value("基準", 0.0), yEnd: .value("利用", point.value),
+                 series: .value("系列面", point.seriesID))
+            .interpolationMethod(.monotone)
+            .foregroundStyle(fill)
+            .accessibilityHidden(true)
+        LineMark(x: .value("日時", x), y: .value("利用", point.value), series: .value("系列線", point.seriesID))
+            .interpolationMethod(.monotone)
+            .foregroundStyle(color)
+            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            .accessibilityLabel("\(Self.detail(date, range: store.range))、\(point.label)")
+            .accessibilityValue(format(point.value))
+    }
+
+    @ChartContentBuilder
+    private func hoverMarks(_ points: [Point], at step: Int) -> some ChartContent {
+        let shown = points.filter { $0.index == step && $0.value > 0 }
+        RuleMark(x: .value("日時", Double(step)))
+            .foregroundStyle(.secondary.opacity(0.4))
+            .lineStyle(StrokeStyle(lineWidth: 1))
+            .accessibilityHidden(true)
+        ForEach(shown) { point in
+            PointMark(x: .value("日時", Double(step)), y: .value("利用", point.value))
+                .foregroundStyle(store.seriesColor(for: point.colorKey))
+                .symbolSize(36)
+                .accessibilityHidden(true)
+        }
+    }
+
     private var trendView: some View {
         let steps = store.steps
         let (points, peak) = trendPlot
@@ -91,68 +148,10 @@ struct UsageChart: View {
         let upperBound = max(peak * 1.08, 0.0001)
         return VStack(spacing: 4) {
             Chart {
-                RuleMark(y: .value("基準", 0))
-                    .foregroundStyle(Color.primary.opacity(0.08))
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-                    .accessibilityHidden(true)
-
-                if peak > 0 {
-                    RuleMark(y: .value("最大", peak))
-                        .foregroundStyle(.quaternary)
-                        .lineStyle(StrokeStyle(lineWidth: 0.75, dash: [3, 3]))
-                        .annotation(position: .top, alignment: .trailing, spacing: 2) {
-                            Text(format(peak))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
-                        }
-                        .accessibilityHidden(true)
-                }
-
-                ForEach(points) { point in
-                    let color = store.seriesColor(for: point.colorKey)
-                    // 0 の区間を含む利用履歴で負の値へ沈み込まないよう、単調補間で滑らかな曲線にする。
-                    AreaMark(
-                        x: .value("日時", Double(point.index)),
-                        yStart: .value("基準", 0.0),
-                        yEnd: .value("利用", point.value),
-                        series: .value("系列面", point.seriesID)
-                    )
-                    .interpolationMethod(.monotone)
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [color.opacity(0.20), color.opacity(0.0)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .accessibilityHidden(true)
-
-                    LineMark(
-                        x: .value("日時", Double(point.index)),
-                        y: .value("利用", point.value),
-                        series: .value("系列線", point.seriesID)
-                    )
-                    .interpolationMethod(.monotone)
-                    .foregroundStyle(color)
-                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                    .accessibilityLabel("\(Self.detail(steps[point.index], range: store.range))、\(point.label)")
-                    .accessibilityValue(format(point.value))
-                }
-
-                if let activeStep {
-                    RuleMark(x: .value("日時", Double(activeStep)))
-                        .foregroundStyle(.secondary.opacity(0.4))
-                        .lineStyle(StrokeStyle(lineWidth: 1))
-                        .accessibilityHidden(true)
-
-                    ForEach(points.filter { $0.index == activeStep && $0.value > 0 }) { point in
-                        PointMark(x: .value("日時", Double(point.index)), y: .value("利用", point.value))
-                            .foregroundStyle(store.seriesColor(for: point.colorKey))
-                            .symbolSize(36)
-                            .accessibilityHidden(true)
-                    }
-                }
+                baseline
+                if peak > 0 { peakLine(peak) }
+                ForEach(points) { curve($0, date: steps[$0.index]) }
+                if let activeStep { hoverMarks(points, at: activeStep) }
             }
             .chartXScale(domain: 0...Double(max(steps.count - 1, 1)))
             .chartYScale(domain: 0...upperBound)
@@ -170,41 +169,60 @@ struct UsageChart: View {
         }
     }
 
+    private func band(_ segment: BandSegment) -> some ChartContent {
+        AreaMark(x: .value("日時", Double(segment.index)), yStart: .value("利用", segment.from),
+                 yEnd: .value("利用", segment.to), series: .value("区分", segment.colorKey))
+            .interpolationMethod(.monotone)
+            .foregroundStyle(store.seriesColor(for: segment.colorKey).opacity(0.5))
+            .accessibilityHidden(true)
+    }
+
+    private func totalLine(_ total: Double, at step: Int, date: Date) -> some ChartContent {
+        LineMark(x: .value("日時", Double(step)), y: .value("合計", total))
+            .interpolationMethod(.monotone)
+            .foregroundStyle(Color.primary.opacity(0.78))
+            .lineStyle(StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round))
+            .accessibilityLabel(Self.detail(date, range: store.range))
+            .accessibilityValue("累積 \(format(total))")
+    }
+
+    @ChartContentBuilder
+    private func totalMark(_ total: Double, at step: Int) -> some ChartContent {
+        RuleMark(x: .value("日時", Double(step)))
+            .foregroundStyle(.secondary.opacity(0.4))
+            .lineStyle(StrokeStyle(lineWidth: 1))
+            .accessibilityHidden(true)
+        PointMark(x: .value("日時", Double(step)), y: .value("合計", total))
+            .foregroundStyle(.primary)
+            .symbolSize(36)
+            .accessibilityHidden(true)
+    }
+
+    /// 期間の頭から合計までの直線。前倒しや急増が一目で分かる。上の余白まで伸ばすと、いつもペースを下回って見える。
+    private func evenPace(to total: Double, proxy: ChartProxy) -> some View {
+        GeometryReader { geometry in
+            if let plot = proxy.plotFrame, let top = proxy.position(forY: total) {
+                let rect = geometry[plot]
+                Path { path in
+                    path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+                    path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + top))
+                }
+                .stroke(Color.primary.opacity(0.28), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
     private var cumulativeView: some View {
         let steps = store.steps
         let (segments, totals, finalTotal) = cumulativePlot
         let activeStep = hoveredStep
         return VStack(spacing: 4) {
             Chart {
-                ForEach(segments) { point in
-                    AreaMark(
-                        x: .value("日時", Double(point.index)),
-                        yStart: .value("利用", point.from),
-                        yEnd: .value("利用", point.to),
-                        series: .value("区分", point.colorKey)
-                    )
-                    .interpolationMethod(.monotone)
-                    .foregroundStyle(store.seriesColor(for: point.colorKey).opacity(0.5))
-                    .accessibilityHidden(true)
-                }
-                ForEach(Array(totals.enumerated()), id: \.offset) { index, totalValue in
-                    LineMark(x: .value("日時", Double(index)), y: .value("合計", totalValue))
-                        .interpolationMethod(.monotone)
-                        .foregroundStyle(Color.primary.opacity(0.78))
-                        .lineStyle(StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round))
-                        .accessibilityLabel(Self.detail(steps[index], range: store.range))
-                        .accessibilityValue("累積 \(format(totalValue))")
-                }
-                if let activeStep, totals.indices.contains(activeStep) {
-                    RuleMark(x: .value("日時", Double(activeStep)))
-                        .foregroundStyle(.secondary.opacity(0.4))
-                        .lineStyle(StrokeStyle(lineWidth: 1))
-                        .accessibilityHidden(true)
-                    PointMark(x: .value("日時", Double(activeStep)), y: .value("合計", totals[activeStep]))
-                        .foregroundStyle(.primary)
-                        .symbolSize(36)
-                        .accessibilityHidden(true)
-                }
+                ForEach(segments) { band($0) }
+                ForEach(Array(totals.enumerated()), id: \.offset) { totalLine($0.element, at: $0.offset, date: steps[$0.offset]) }
+                if let activeStep, totals.indices.contains(activeStep) { totalMark(totals[activeStep], at: activeStep) }
             }
             .chartXScale(domain: 0...Double(max(steps.count - 1, 1)))
             .chartYScale(domain: 0...max(finalTotal * 1.04, 0.0001))
@@ -213,22 +231,7 @@ struct UsageChart: View {
             .chartLegend(.hidden)
             .chartOverlay { proxy in
                 ZStack {
-                    if finalTotal > 0, steps.count > 1 {
-                        // 期間の頭から終わりまでの対角線を敷き、ペースの前倒しや急増が一目で分かるようにする。
-                        GeometryReader { geometry in
-                            // 上の余白まで伸ばすと、合計がいつもペースを下回って見える。
-                            if let plot = proxy.plotFrame, let top = proxy.position(forY: finalTotal) {
-                                let rect = geometry[plot]
-                                Path { path in
-                                    path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-                                    path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + top))
-                                }
-                                .stroke(Color.primary.opacity(0.28), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                            }
-                        }
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                    }
+                    if finalTotal > 0, steps.count > 1 { evenPace(to: finalTotal, proxy: proxy) }
                     stepHoverOverlay(proxy: proxy, count: steps.count)
                 }
             }
