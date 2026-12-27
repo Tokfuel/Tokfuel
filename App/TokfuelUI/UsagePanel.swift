@@ -50,6 +50,12 @@ public struct UsagePanel: View {
                     } else {
                         content
                     }
+                    if let date = store.lastRefresh {
+                        Text("\(date.formatted(date: .omitted, time: .shortened)) に更新")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
                 }
                 .padding(14)
             }

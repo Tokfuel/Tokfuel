@@ -16,17 +16,18 @@ extension UsageStore {
         let siblings = detectedAccounts.filter { $0.agent == account.agent }.map(\.id).sorted()
         let index = siblings.firstIndex(of: id) ?? 0
         guard index > 0 else { return account.agent.colorHex }
-        let extras = ["#7A6FF0", "#2A9D8F", "#C65D9B"]
+        let extras = ["#9C2FA8", "#2A9D8F", "#C9A227"]
         return extras[(index - 1) % extras.count]
     }
 }
 
 private extension Agent {
+    /// 先に並びやすい Claude 2 つと Codex、Cursor は、P・D・T 型の見え方でも色差（ΔE00）が 15 を切らない組にしてある。
     var colorHex: String {
         switch self {
         case .claude: return "#D97757"
-        case .codex: return "#3B82C4"
-        case .cursor: return "#8A8F98"
+        case .codex: return "#5398E8"
+        case .cursor: return "#727272"
         case .opencode: return "#C9A227"
         case .copilot: return "#BE62BB"
         case .grok: return "#8C6A4F"
