@@ -60,7 +60,7 @@ let package = Package(
         ),
         .target(
             name: "TokfuelUI",
-            dependencies: ["TokfuelCore", "TokfuelSettings", "TokfuelStore", "TokfuelBudget"],
+            dependencies: ["TokfuelCore", "TokfuelSettings", "TokfuelStore", "TokfuelBudget", "TokfuelSync"],
             path: "App/TokfuelUI"
         ),
         .executableTarget(

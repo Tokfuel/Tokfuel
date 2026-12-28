@@ -5,8 +5,10 @@ import TokfuelStore
 
 extension UsageStore {
     func color(of id: String) -> Color {
-        Color(nsColor: NSColor(hex: settings.accountColors[id] ?? defaultColor(of: id)) ?? .secondaryLabelColor)
+        Color(nsColor: NSColor(hex: colorHex(of: id)) ?? .secondaryLabelColor)
     }
+
+    func colorHex(of id: String) -> String { settings.accountColors[id] ?? defaultColor(of: id) }
 
     func color(of account: UsageAccount) -> Color { color(of: account.id) }
 
