@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Tokfuel",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v14), .iOS(.v17)],
     dependencies: [
         // #22: オーナー承認の例外。Analytics + Crashlytics のみ。
         .package(url: "https://github.com/firebase/firebase-ios-sdk.git", from: "11.15.0"),
@@ -12,6 +12,11 @@ let package = Package(
         .target(
             name: "TokfuelCore",
             path: "App/TokfuelCore"
+        ),
+        .target(
+            name: "TokfuelSync",
+            dependencies: ["TokfuelCore"],
+            path: "App/TokfuelSync"
         ),
         .target(
             name: "TokfuelSettings",
@@ -84,6 +89,7 @@ let package = Package(
                 "TokfuelAnalytics",
                 "TokfuelStore",
                 "TokfuelUI",
+                "TokfuelSync",
             ],
             path: "App/Tests/UnitTests",
             linkerSettings: [.linkedLibrary("sqlite3")]
