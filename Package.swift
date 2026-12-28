@@ -4,6 +4,11 @@ import PackageDescription
 let package = Package(
     name: "Tokfuel",
     platforms: [.macOS(.v14), .iOS(.v17)],
+    products: [
+        .executable(name: "Tokfuel", targets: ["Tokfuel"]),
+        // iOS の Xcode プロジェクトが参照する。
+        .library(name: "TokfuelSync", targets: ["TokfuelSync"]),
+    ],
     dependencies: [
         // #22: オーナー承認の例外。Analytics + Crashlytics のみ。
         .package(url: "https://github.com/firebase/firebase-ios-sdk.git", from: "11.15.0"),

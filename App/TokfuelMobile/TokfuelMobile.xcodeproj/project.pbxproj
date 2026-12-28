@@ -1,0 +1,512 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		02037047F0A37B5C3E8F6C4E /* Sync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FCBE06A70739E38098B8C5 /* Sync.swift */; };
+		28D710E796C0CB6A295AD37E /* TokfuelSync in Frameworks */ = {isa = PBXBuildFile; productRef = B53F9777CCD7C4923186E782 /* TokfuelSync */; };
+		5976D157E60B4F0A56CE1864 /* TokfuelWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDC9AF4DF04338F38186DF4 /* TokfuelWidget.swift */; };
+		5E21DA1BCDD8563DD06094C3 /* UsageListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AB76740DE8EA440C64796ED /* UsageListView.swift */; };
+		AC75DB21C48D8B883574AC7F /* TokfuelMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A112C82FD7AA0251E24AC55D /* TokfuelMobileApp.swift */; };
+		B0E255BE9D972E72EC07856F /* TokfuelWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0CA31478D82A539230AE128E /* TokfuelWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B167323F66B69DA7A2393D0F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C1D8E23FC0D8FEDEBC822D33 /* Assets.xcassets */; };
+		B9369E248479FBF507DB6985 /* Sync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FCBE06A70739E38098B8C5 /* Sync.swift */; };
+		E7D1209A68E8835F5128EDB3 /* TokfuelSync in Frameworks */ = {isa = PBXBuildFile; productRef = C3A5EC426695BCAC7CC31FE0 /* TokfuelSync */; };
+		E879968CC2C3D1A89514A523 /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A86A32D29B9D86860C271952 /* WidgetViews.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		2EB9246D1B1E6360C160E7C7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4750C4100D2E4DEE714437D3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A211F81E023267FAEAC46DB6;
+			remoteInfo = TokfuelWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		4877F635D7965F2EEBFE8002 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B0E255BE9D972E72EC07856F /* TokfuelWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0CA31478D82A539230AE128E /* TokfuelWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = TokfuelWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		179094DA313C7FF9AD360E1F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		1AB76740DE8EA440C64796ED /* UsageListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageListView.swift; sourceTree = "<group>"; };
+		342BA59799A9B76367A0B085 /* TokfuelWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TokfuelWidget.entitlements; sourceTree = "<group>"; };
+		40C4543E78EB54396BC5E68E /* TokfuelMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TokfuelMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		46C25CB72326A5607EFC7E9E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		5A189D247B70190AAABC54C4 /* Tokfuel */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Tokfuel; path = ../..; sourceTree = SOURCE_ROOT; };
+		86FCBE06A70739E38098B8C5 /* Sync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sync.swift; sourceTree = "<group>"; };
+		A112C82FD7AA0251E24AC55D /* TokfuelMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokfuelMobileApp.swift; sourceTree = "<group>"; };
+		A86A32D29B9D86860C271952 /* WidgetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetViews.swift; sourceTree = "<group>"; };
+		C1D8E23FC0D8FEDEBC822D33 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		DF9C059EC2FFCC18C2EC7E70 /* TokfuelMobile.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TokfuelMobile.entitlements; sourceTree = "<group>"; };
+		EFDC9AF4DF04338F38186DF4 /* TokfuelWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokfuelWidget.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		4A94246CD873B4532DDC8AA5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E7D1209A68E8835F5128EDB3 /* TokfuelSync in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D26B2AE3A60217B661AC6F8A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				28D710E796C0CB6A295AD37E /* TokfuelSync in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		161A3B86DAC94B622C6BFDBD /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				86FCBE06A70739E38098B8C5 /* Sync.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		6CCF2F83374417B8787371F8 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				C1D8E23FC0D8FEDEBC822D33 /* Assets.xcassets */,
+				179094DA313C7FF9AD360E1F /* Info.plist */,
+				DF9C059EC2FFCC18C2EC7E70 /* TokfuelMobile.entitlements */,
+				A112C82FD7AA0251E24AC55D /* TokfuelMobileApp.swift */,
+				1AB76740DE8EA440C64796ED /* UsageListView.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		7813EA40DDD00B02F3347FD1 = {
+			isa = PBXGroup;
+			children = (
+				6CCF2F83374417B8787371F8 /* App */,
+				E39B0A5F3870D94A21499F2A /* Packages */,
+				161A3B86DAC94B622C6BFDBD /* Shared */,
+				891035B9A2B280BD8CC952D6 /* Widget */,
+				CA30B256E93E481A2F933AF3 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		891035B9A2B280BD8CC952D6 /* Widget */ = {
+			isa = PBXGroup;
+			children = (
+				46C25CB72326A5607EFC7E9E /* Info.plist */,
+				342BA59799A9B76367A0B085 /* TokfuelWidget.entitlements */,
+				EFDC9AF4DF04338F38186DF4 /* TokfuelWidget.swift */,
+				A86A32D29B9D86860C271952 /* WidgetViews.swift */,
+			);
+			path = Widget;
+			sourceTree = "<group>";
+		};
+		CA30B256E93E481A2F933AF3 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				40C4543E78EB54396BC5E68E /* TokfuelMobile.app */,
+				0CA31478D82A539230AE128E /* TokfuelWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E39B0A5F3870D94A21499F2A /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				5A189D247B70190AAABC54C4 /* Tokfuel */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A211F81E023267FAEAC46DB6 /* TokfuelWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FAAC3CC14E7AEF0D810B0780 /* Build configuration list for PBXNativeTarget "TokfuelWidget" */;
+			buildPhases = (
+				43DF4ACF5B8C3E5E3022330A /* Sources */,
+				D26B2AE3A60217B661AC6F8A /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TokfuelWidget;
+			packageProductDependencies = (
+				B53F9777CCD7C4923186E782 /* TokfuelSync */,
+			);
+			productName = TokfuelWidget;
+			productReference = 0CA31478D82A539230AE128E /* TokfuelWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		FC2C3345123558113FD0690C /* TokfuelMobile */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 31D1157137077CA954154ED6 /* Build configuration list for PBXNativeTarget "TokfuelMobile" */;
+			buildPhases = (
+				7E35A80DF63B048779457FC8 /* Sources */,
+				DC9AD74DE272B7FF6033F64E /* Resources */,
+				4A94246CD873B4532DDC8AA5 /* Frameworks */,
+				4877F635D7965F2EEBFE8002 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				42B0F98285690197741F5C7E /* PBXTargetDependency */,
+			);
+			name = TokfuelMobile;
+			packageProductDependencies = (
+				C3A5EC426695BCAC7CC31FE0 /* TokfuelSync */,
+			);
+			productName = TokfuelMobile;
+			productReference = 40C4543E78EB54396BC5E68E /* TokfuelMobile.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		4750C4100D2E4DEE714437D3 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					A211F81E023267FAEAC46DB6 = {
+						DevelopmentTeam = XSC9AJPSP3;
+					};
+					FC2C3345123558113FD0690C = {
+						DevelopmentTeam = XSC9AJPSP3;
+					};
+				};
+			};
+			buildConfigurationList = 0792DFAD5163E72AAB75884E /* Build configuration list for PBXProject "TokfuelMobile" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 7813EA40DDD00B02F3347FD1;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				DE6026D4434431A9C6C4E768 /* XCLocalSwiftPackageReference "../.." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = CA30B256E93E481A2F933AF3 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				FC2C3345123558113FD0690C /* TokfuelMobile */,
+				A211F81E023267FAEAC46DB6 /* TokfuelWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		DC9AD74DE272B7FF6033F64E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B167323F66B69DA7A2393D0F /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		43DF4ACF5B8C3E5E3022330A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B9369E248479FBF507DB6985 /* Sync.swift in Sources */,
+				5976D157E60B4F0A56CE1864 /* TokfuelWidget.swift in Sources */,
+				E879968CC2C3D1A89514A523 /* WidgetViews.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E35A80DF63B048779457FC8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				02037047F0A37B5C3E8F6C4E /* Sync.swift in Sources */,
+				AC75DB21C48D8B883574AC7F /* TokfuelMobileApp.swift in Sources */,
+				5E21DA1BCDD8563DD06094C3 /* UsageListView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		42B0F98285690197741F5C7E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A211F81E023267FAEAC46DB6 /* TokfuelWidget */;
+			targetProxy = 2EB9246D1B1E6360C160E7C7 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		24033B22436055E2A10E1026 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = XSC9AJPSP3;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.0.10;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		328DB2C65BF26D1E7B81B4A3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = XSC9AJPSP3;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.0.10;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		43642247794150513BB9BE9B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Widget/TokfuelWidget.entitlements;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.akidon0000.tokfuel.widget;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		72866F9C7D41EBD8EEFCCD18 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/TokfuelMobile.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.akidon0000.tokfuel;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		AD35AEBE07656B6E5E8F2176 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/TokfuelMobile.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.akidon0000.tokfuel;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E6E3E929C93A1BB9D77B0FCF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Widget/TokfuelWidget.entitlements;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.akidon0000.tokfuel.widget;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0792DFAD5163E72AAB75884E /* Build configuration list for PBXProject "TokfuelMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				24033B22436055E2A10E1026 /* Debug */,
+				328DB2C65BF26D1E7B81B4A3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		31D1157137077CA954154ED6 /* Build configuration list for PBXNativeTarget "TokfuelMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AD35AEBE07656B6E5E8F2176 /* Debug */,
+				72866F9C7D41EBD8EEFCCD18 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FAAC3CC14E7AEF0D810B0780 /* Build configuration list for PBXNativeTarget "TokfuelWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E6E3E929C93A1BB9D77B0FCF /* Debug */,
+				43642247794150513BB9BE9B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		DE6026D4434431A9C6C4E768 /* XCLocalSwiftPackageReference "../.." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B53F9777CCD7C4923186E782 /* TokfuelSync */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TokfuelSync;
+		};
+		C3A5EC426695BCAC7CC31FE0 /* TokfuelSync */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TokfuelSync;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 4750C4100D2E4DEE714437D3 /* Project object */;
+}
