@@ -21,6 +21,7 @@ Tokfuel のアーキテクチャ決定の全体像。新規 ADR を追加・状�
 | 0002 | SPM を UI / Store / sources のレイヤーで分割する | Proposed | 取得→整形→表示に合わせ UI→Store→sources で割る | [0002-layer-spm-modules.ja.md](0002-layer-spm-modules/0002-layer-spm-modules.ja.md) |
 | 0003 | 使用履歴を自前の台帳に集計し、アカウントごとの残りとコストを見せる | Proposed | retok を外して Swift で集計し、残り、コスト、トークン数をアカウントごとに見せる | [0003-native-usage-ledger.ja.md](0003-native-usage-ledger/0003-native-usage-ledger.ja.md) |
 | 0004 | sandbox 版を TestFlight へ自動で配る | Proposed | DMG は残し、ホームを読み取り専用で読める sandbox 版を社内テスターに配る | [0004-testflight-sandbox-build.ja.md](0004-testflight-sandbox-build/0004-testflight-sandbox-build.ja.md) |
+| 0005 | iCloud を通して残量を iPhone に表示する | Proposed | オンにした人だけ、要約を本人の CloudKit に置き、iPhone のウィジェットで読む | [0005-icloud-iphone-widget.ja.md](0005-icloud-iphone-widget/0005-icloud-iphone-widget.ja.md) |
 
 ### 一覧の状態の見方
 

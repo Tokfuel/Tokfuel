@@ -34,13 +34,15 @@ Tokfuel makes network requests only in these cases, and never sends your Claude 
 - **Crash reporting (distribution builds, no consent prompt).** Builds produced for GitHub Releases and TestFlight enable Firebase Crashlytics and send stack traces plus device / OS / app version diagnostics when the app crashes. Prompts, costs, file paths, and transcripts are not included. Development builds (`Scripts/build.sh`, `swift build`) never configure Firebase, so this request does not occur there.
 - **Usage analytics (distribution builds, opt-out).** The app sends anonymous app-UI events (launch, screen opened, which setting changed, and similar) to Firebase Analytics. The default is ON. The first screen you open says so and lets you decline, and you can turn it off later with **使用状況の統計を匿名で送信** (Send anonymous usage statistics) in Settings. If you declined in an earlier version, it stays OFF. Prompts, costs, token counts, paths, account and cap names, and Skill / MCP names derived from Claude or Cursor are never sent. When OFF, Analytics collection is disabled. Development builds never send analytics regardless of the toggle.
 
+- **Showing usage on iPhone (opt-in).** If you turn on **iPhone に残量を表示する** in Settings, the Mac app saves account names, agent type, plan and billing type, remaining limits and reset times, today's cost and token counts, and the Mac's name to your own iCloud (a private CloudKit database), and Tokfuel on your iPhone reads it. The developer cannot read it. Prompts, transcripts, project names, and file paths are not included. It is off by default, and turning it off deletes what was saved.
+
 As with any web request, the operators of these APIs technically see standard connection metadata such as your IP address.
 
 ## What Tokfuel does not do
 
 - No accounts or sign-in.
 - No advertising or advertising-identifier tracking.
-- No prompts, transcripts, cost amounts, token counts, or project paths sent to Firebase or any other third party.
+- No prompts, transcripts, or project paths leave your Mac. Cost amounts and token counts leave it only when you turn on the iPhone display above, and then only to your own iCloud.
 - No Crashlytics or Analytics traffic from development builds.
 
 ## Changes to this policy

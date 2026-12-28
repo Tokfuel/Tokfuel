@@ -22,6 +22,7 @@ add an ADR or change its status.
 | 0002 | Split SPM targets into UI / Store / sources layers | Proposed | Match fetch → shape → present as UI → Store → sources | [0002-layer-spm-modules.md](0002-layer-spm-modules/0002-layer-spm-modules.md) |
 | 0003 | Build a native usage ledger and show limits and cost per account | Proposed | Replace retok with Swift; show limits, cost, and tokens per account | [0003-native-usage-ledger.md](0003-native-usage-ledger/0003-native-usage-ledger.md) |
 | 0004 | Ship a sandboxed build to TestFlight automatically | Proposed | Keep the DMG; give internal testers a sandboxed build that can read the home folder | [0004-testflight-sandbox-build.md](0004-testflight-sandbox-build/0004-testflight-sandbox-build.md) |
+| 0005 | Show remaining limits on iPhone through iCloud | Proposed | Opt-in summary in the user's own CloudKit database, read by an iPhone widget | [0005-icloud-iphone-widget.md](0005-icloud-iphone-widget/0005-icloud-iphone-widget.md) |
 
 ### Catalog status guide
 

@@ -28,7 +28,9 @@ plist_set() { plutil -replace "$1" "-$2" "$3" "$PLIST"; }
 identity() { security find-identity -v | grep "\"$1: .*($TEAM_ID)\"" | head -1 | awk '{ print $2 }' || true; }
 
 if [ "$MODE" = upload ]; then
+  # CI は Mac 専用の証明書、手元の Mac は iOS と共通の Apple Distribution を持つ。
   APP_IDENTITY="$(identity '3rd Party Mac Developer Application')"
+  APP_IDENTITY="${APP_IDENTITY:-$(identity 'Apple Distribution')}"
   INSTALLER_IDENTITY="$(identity '3rd Party Mac Developer Installer')"
   if [ -z "$APP_IDENTITY" ] || [ -z "$INSTALLER_IDENTITY" ]; then
     echo "Mac App Store signing certificates not found in the keychain" >&2
@@ -81,7 +83,12 @@ ENTITLEMENTS="$DIST_DIR/signing.entitlements"
 cp "$PROJECT_DIR/Tokfuel.entitlements" "$ENTITLEMENTS"
 /usr/libexec/PlistBuddy \
   -c "Add :com.apple.application-identifier string $TEAM_ID.$BUNDLE_ID" \
-  -c "Add :com.apple.developer.team-identifier string $TEAM_ID" "$ENTITLEMENTS"
+  -c "Add :com.apple.developer.team-identifier string $TEAM_ID" \
+  -c "Add :com.apple.developer.icloud-services array" \
+  -c "Add :com.apple.developer.icloud-services:0 string CloudKit" \
+  -c "Add :com.apple.developer.icloud-container-identifiers array" \
+  -c "Add :com.apple.developer.icloud-container-identifiers:0 string iCloud.$BUNDLE_ID" \
+  -c "Add :com.apple.developer.icloud-container-environment string Production" "$ENTITLEMENTS"
 xattr -cr "$APP_DIR"
 codesign --force --timestamp --options runtime --sign "$APP_IDENTITY" \
   --entitlements "$ENTITLEMENTS" "$APP_DIR"

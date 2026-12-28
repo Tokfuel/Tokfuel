@@ -107,13 +107,14 @@ isn't billed, so it isn't counted.
 
 ### Network use
 
-Prompts and usage history never leave your Mac. Tokfuel connects only in these cases:
+Prompts and usage history never leave your Mac. If you turn on the iPhone display, a summary (remaining limits and today's usage) goes to your own iCloud. Tokfuel connects only in these cases:
 
 | Destination | When | What is sent |
 |---|---|---|
 | GitHub Releases | At launch and every hour | Nothing (update check only) |
 | Cursor's usage API | When you're signed in to Cursor | Cursor's credentials and a date range (credentials only for the plan allowance) |
 | Cursor's price table | Once a day, if Cursor is installed | Nothing |
+| Your own iCloud | Only if you turn on the iPhone display (TestFlight build) | Account names, remaining limits, today's cost and tokens |
 | Frankfurter | Once a day, unless showing US dollars | Nothing |
 | Firebase Crashlytics | When a distributed build crashes | Crash diagnostics |
 | Firebase Analytics | Distributed builds; on by default, off in Settings | App actions (anonymous) |

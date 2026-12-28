@@ -30,6 +30,18 @@
 | `MAS_PROVISIONING_PROFILE` | Mac App Store 用プロファイル |
 | `APP_STORE_CONNECT_*` | 公証と共用の API キー |
 
+## 手元の Mac から送る
+
+Mac 版は `bash Scripts/testflight.sh upload`、iPhone 版は `bash Scripts/testflight-ios.sh upload`。
+iPhone 版は Xcode にサインインしたチームのアカウントでプロファイルを作る。CI からの iPhone 版の配布はまだ無い。
+
+## iCloud（iPhone への表示）
+
+コンテナは `iCloud.com.akidon0000.tokfuel`。TestFlight 版は CloudKit の Production を使うので、
+レコードの形を変えたら [CloudKit Console](https://icloud.developer.apple.com/) で Production へ反映する。
+レコード型 `MacSnapshot` のフィールドは `payload`（Encrypted Bytes）の 1 つ。
+Mac 用のプロファイルは、App ID に iCloud を足したあとに作り直す。
+
 ## 手元で sandbox の動きを確かめる
 
 ```bash
