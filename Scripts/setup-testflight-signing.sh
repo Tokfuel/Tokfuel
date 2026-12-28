@@ -16,6 +16,16 @@ gh auth status >/dev/null
 BUNDLE="$(asc bundle-ids list --paginate --output json \
   | jq -er --arg id "$BUNDLE_ID" '.data[] | select(.attributes.identifier == $id) | .id')"
 
+# 同じ種類の証明書は 2 枚まで。途中で止まると鍵の無い証明書が残るので、作る前に確かめる。
+for TYPE in MAC_APP_DISTRIBUTION MAC_INSTALLER_DISTRIBUTION; do
+  CERTS="$(asc certificates list --certificate-type "$TYPE" --paginate --output json)"
+  if [ "$(jq '.data | length' <<< "$CERTS")" -ge 2 ]; then
+    echo "$TYPE が上限の 2 枚ある。使っていないものを取り消してから、もう一度実行する:" >&2
+    jq -r '.data[] | "  asc certificates revoke --id \(.id) --confirm  # 期限 \(.attributes.expirationDate)"' <<< "$CERTS" >&2
+    exit 1
+  fi
+done
+
 PASSWORD="$(/usr/bin/openssl rand -hex 24)"
 export PASSWORD
 # $1: 証明書の種類 $2: ファイル名
