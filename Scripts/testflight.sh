@@ -77,7 +77,8 @@ if [ "$MODE" = build ]; then
   exit 0
 fi
 
-cp "$PROVISIONING_PROFILE_PATH" "$APP_DIR/Contents/embedded.provisionprofile"
+# 所有者しか読めないファイルが入っていると、App Store Connect が受け付けない。
+install -m 644 "$PROVISIONING_PROFILE_PATH" "$APP_DIR/Contents/embedded.provisionprofile"
 # TestFlight は、プロファイルと同じアプリ ID が署名に入っていないと配れない。
 ENTITLEMENTS="$DIST_DIR/signing.entitlements"
 cp "$PROJECT_DIR/Tokfuel.entitlements" "$ENTITLEMENTS"
