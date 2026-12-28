@@ -3,6 +3,7 @@ import SwiftUI
 import TokfuelCore
 import TokfuelSettings
 import TokfuelStore
+import TokfuelSync
 
 /// Mac の設定ウインドウの慣習に合わせる: ツールバーのタブ、閉じるボタンだけ、Esc で閉じる、変更は即時反映。
 @MainActor
@@ -32,12 +33,13 @@ public final class SettingsWindowController: NSWindowController {
     private static let lastPaneKey = "settingsPane"
     private let tabs = SettingsTabViewController()
 
-    public init(store: UsageStore, onDeleteHistory: @escaping () -> Void) {
+    public init(store: UsageStore, iPhone: SnapshotPublisher?, onDeleteHistory: @escaping () -> Void) {
         super.init(window: nil)
         tabs.tabStyle = .toolbar
         for pane in Pane.allCases {
             let controller = NSHostingController(
-                rootView: SettingsPaneView(pane: pane, store: store, onDeleteHistory: onDeleteHistory))
+                rootView: SettingsPaneView(pane: pane, store: store, iPhone: iPhone,
+                                           onDeleteHistory: onDeleteHistory))
             controller.sizingOptions = [.preferredContentSize]
             controller.title = pane.title
             let item = NSTabViewItem(viewController: controller)
@@ -94,10 +96,13 @@ struct SettingsPaneView: View {
     let pane: SettingsWindowController.Pane
     @ObservedObject var store: UsageStore
     @ObservedObject var settings: AppSettings
+    let iPhone: SnapshotPublisher?
     let onDeleteHistory: () -> Void
     @State private var confirmsDeletion = false
 
-    init(pane: SettingsWindowController.Pane, store: UsageStore, onDeleteHistory: @escaping () -> Void = {}) {
+    init(pane: SettingsWindowController.Pane, store: UsageStore, iPhone: SnapshotPublisher? = nil,
+         onDeleteHistory: @escaping () -> Void = {}) {
+        self.iPhone = iPhone
         self.pane = pane
         self.store = store
         settings = store.settings
@@ -168,6 +173,10 @@ struct SettingsPaneView: View {
                 SettingsNote("送るのは、メニューを開いたことや設定を変えたことなどの操作だけです。プロンプト、コスト、ファイルの場所、アカウントやキャップの名前は送りません。クラッシュレポートは配布版で自動的に送信します。")
             }
         }
+        if let iPhone {
+            IPhoneSettings(settings: settings, publisher: iPhone)
+                .padding(.top, 8)
+        }
         LabeledContent("この Mac の記録:") {
             VStack(alignment: .leading, spacing: 6) {
                 Toggle("Tokfuel の操作ログを残す", isOn: $settings.eventLogEnabled)
@@ -181,6 +190,23 @@ struct SettingsPaneView: View {
             Button("キャンセル", role: .cancel) {}
         } message: {
             Text("エージェント側にまだ残っている履歴は、もう一度読み込まれます。すでに消えている履歴は元に戻せません。")
+        }
+    }
+}
+
+private struct IPhoneSettings: View {
+    @ObservedObject var settings: AppSettings
+    @ObservedObject var publisher: SnapshotPublisher
+
+    var body: some View {
+        LabeledContent("iPhone:") {
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle("iPhone に残量を表示する", isOn: $settings.showsOnIPhone)
+                SettingsNote("アカウント名、上限の残り、今日のコストとトークン数を、あなたの iCloud に保存します。プロンプトやファイルの場所は送りません。")
+                if let problem = publisher.problem {
+                    Label(problem, systemImage: "exclamationmark.triangle").font(.subheadline)
+                }
+            }
         }
     }
 }

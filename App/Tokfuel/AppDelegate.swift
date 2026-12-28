@@ -8,6 +8,7 @@ import TokfuelCore
 import TokfuelCursor
 import TokfuelSettings
 import TokfuelStore
+import TokfuelSync
 import TokfuelUI
 
 @MainActor
@@ -25,6 +26,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// 通信で取るソース（Cursor）と、時間が経つと変わる残りの表示のための間隔。履歴ファイルは変化を監視する。
     private static let refreshInterval: TimeInterval = 10 * 60
+
+    /// iCloud の権限が無い署名（手元のビルド、DMG 版）では作らない。
+    private let iPhone = CloudKitSnapshotCloud.isEntitled
+        ? SnapshotPublisher(cloud: CloudKitSnapshotCloud()) : nil
 
     override init() {
         settings = .shared
@@ -107,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .sink { [weak self] in
                 self?.updateStatusItem()
                 self?.notifyCaps()
+                self?.publishSnapshot()
             }
             .store(in: &cancellables)
         settings.$excludedAccounts.dropFirst()
@@ -167,6 +173,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         button.toolTip = button.image?.accessibilityDescription
     }
 
+    private func publishSnapshot() {
+        guard let iPhone, store.hasLoaded else { return }
+        let snapshot = store.snapshot(macID: iPhone.macID, macName: Host.current().localizedName ?? "Mac")
+        let isEnabled = settings.showsOnIPhone
+        Task { await iPhone.update(snapshot, isEnabled: isEnabled) }
+    }
+
     private func notifyCaps() {
         guard store.hasLoaded else { return }
         for status in store.capStatuses where BudgetMonitor.notifyIfNeeded(
@@ -180,7 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func open(_ pane: SettingsWindowController.Pane?) {
         panel.close()
         if settingsWindow == nil {
-            settingsWindow = SettingsWindowController(store: store) { [weak self] in self?.deleteHistory() }
+            settingsWindow = SettingsWindowController(store: store, iPhone: iPhone) { [weak self] in self?.deleteHistory() }
             settingsWindow?.window?.delegate = self
         }
         // 設定を開いている間だけ普通のアプリとして振る舞い、メニューバーとキーボード操作を使えるようにする。

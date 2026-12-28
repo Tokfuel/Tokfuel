@@ -74,6 +74,7 @@ let package = Package(
                 "TokfuelAnalytics",
                 "TokfuelStore",
                 "TokfuelUI",
+                "TokfuelSync",
             ],
             path: "App/Tokfuel"
         ),

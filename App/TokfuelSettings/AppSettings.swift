@@ -152,6 +152,10 @@ public final class AppSettings: ObservableObject {
         }
     }
 
+    @Published public var showsOnIPhone: Bool {
+        didSet { persist(showsOnIPhone, forKey: Keys.showsOnIPhone) }
+    }
+
     /// 既定で送るので、送っていることと止め方を一度は画面で伝える。
     @Published public private(set) var needsAnalyticsNotice: Bool
 
@@ -182,6 +186,7 @@ public final class AppSettings: ObservableObject {
         static let playsBudgetSound = "playsBudgetSound"
         static let budgetAlertStyle = "budgetAlertStyle"
         static let analyticsConsent = "analyticsConsent"
+        static let showsOnIPhone = "showsOnIPhone"
         static let analyticsNoticeSeen = "analyticsNoticeSeen"
         /// 旧バージョンの設定。移行のために読むだけで、もう書かない。
         static let legacyClaudeDirectory = "claudeDirectory"
@@ -236,6 +241,7 @@ public final class AppSettings: ObservableObject {
         playsBudgetSound = defaults.object(forKey: Keys.playsBudgetSound) == nil
             ? true : defaults.bool(forKey: Keys.playsBudgetSound)
         eventLogEnabled = UsageEventLog.isEnabled(in: defaults)
+        showsOnIPhone = defaults.bool(forKey: Keys.showsOnIPhone)
         // 以前のバージョンで断った人の答えは保存されているので、既定が変わっても送らない。
         analyticsConsent = defaults.object(forKey: Keys.analyticsConsent) as? Bool ?? true
         needsAnalyticsNotice = defaults.object(forKey: Keys.analyticsConsent) == nil

@@ -4,6 +4,7 @@ import SwiftUI
 import TokfuelCore
 import TokfuelSettings
 import TokfuelStore
+import TokfuelSync
 
 /// README とプルリクエストのプレビューに載せる絵を、本物の UI から撮る。手描きの見本は作らない。
 @MainActor
@@ -232,7 +233,8 @@ public enum ScreenshotRenderer {
     }
 
     private static func settingsPane(_ pane: SettingsWindowController.Pane) throws -> Data {
-        let controller = SettingsWindowController(store: fixtureStore(), onDeleteHistory: {})
+        let controller = SettingsWindowController(store: fixtureStore(),
+                                                  iPhone: SnapshotPublisher(cloud: NoCloud()), onDeleteHistory: {})
         controller.show(pane)
         return try capture(controller.window!)
     }
@@ -273,5 +275,14 @@ public enum ScreenshotRenderer {
         }
         return png
     }
+}
+#endif
+
+#if DEBUG
+/// 撮影する画面は、権限のあるビルドと同じ並びにする。
+private struct NoCloud: SnapshotCloud {
+    func save(_ snapshot: MacSnapshot) async throws {}
+    func delete(macID: String) async throws {}
+    func fetchAll() async throws -> [Data] { [] }
 }
 #endif
