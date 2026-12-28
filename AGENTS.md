@@ -66,6 +66,10 @@ UT [`UnitTests/`](App/Tests/UnitTests/)、IT [`IntegrationTests/`](App/Tests/Int
    6. **配布ビルドかつ**ユーザーがオフにしていないときだけ、Firebase Analytics へ匿名のアプリ UI イベントを
       送る（デフォルト ON。最初に開いた画面で知らせ、その場で断れる。以前に断った人には送らない。送信面は
       `AnalyticsService` に集約）。アカウントとキャップの名前は、匿名の統計にも操作ログにも載せない。
+   7. ユーザーが「iPhone に残量を表示する」をオンにしたときだけ（デフォルト OFF）、アカウント名、上限の残り、
+      今日のコストとトークン数を、そのユーザー自身の iCloud（CloudKit のプライベート DB）へ書く。送る内容は
+      `MacSnapshot` に集約し、プロンプト、プロジェクト名、ファイルの場所は載せない
+      （[ADR-0005](Docs/adr/0005-icloud-iphone-widget/0005-icloud-iphone-widget.ja.md)）。
 2. **ゼロセットアップの維持**：アプリは Claude Code のトランスクリプトを直接読む。機能を
    動かすために、フック、外部ツールのインストール、Claude Code 側の設定を要求しない。自動で分かる
    ことを初回の設定で尋ねない。
