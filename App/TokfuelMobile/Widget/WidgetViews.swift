@@ -58,7 +58,7 @@ struct WidgetContent: View {
             }
             Spacer(minLength: 0)
             // 複数の Mac が混ざるので、一番古い時刻を出す。
-            if let oldest = entry.ordered.prefix(4).min(by: { $0.writtenAt < $1.writtenAt }) {
+            if let oldest = entry.ordered.prefix(4).min(by: { $0.asOf < $1.asOf }) {
                 Text(oldest.ageText(at: entry.date)).font(.caption2).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }

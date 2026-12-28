@@ -16,6 +16,14 @@ public enum SnapshotReading {
         account.limits?.tightest(at: now)
     }
 
+    /// Codex のように上限が利用のときしか更新されないものは、Mac が送った時刻より古い。
+    public static func asOf(_ account: MacSnapshot.Account, writtenAt: Date) -> Date {
+        guard let checkedAt = account.limits?.checkedAt, writtenAt.timeIntervalSince(checkedAt) > 1_800 else {
+            return writtenAt
+        }
+        return checkedAt
+    }
+
     public static func ageText(since: Date, now: Date) -> String {
         let seconds = max(now.timeIntervalSince(since), 0)
         switch seconds {

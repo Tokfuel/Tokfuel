@@ -37,7 +37,9 @@ struct AccountLine: Identifiable {
         return today.tokens.map { "\(TokenUsage.format($0)) トークン" } ?? "—"
     }
 
-    func ageText(at now: Date) -> String { SnapshotReading.ageText(since: writtenAt, now: now) + "の値" }
+    var asOf: Date { SnapshotReading.asOf(account, writtenAt: writtenAt) }
+
+    func ageText(at now: Date) -> String { SnapshotReading.ageText(since: asOf, now: now) + "の値" }
 }
 
 func percentText(_ window: LimitStatus.Window, at now: Date) -> String {

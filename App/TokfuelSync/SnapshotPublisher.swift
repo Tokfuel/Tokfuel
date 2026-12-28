@@ -16,6 +16,7 @@ public final class SnapshotPublisher: ObservableObject {
     private let now: () -> Date
     private var lastSaved: MacSnapshot?
     private var lastSavedAt: Date?
+    private var failedAt: Date?
     private var isBusy = false
 
     public init(cloud: any SnapshotCloud, defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init) {
@@ -38,6 +39,8 @@ public final class SnapshotPublisher: ObservableObject {
         defer { isBusy = false }
         do {
             if isEnabled {
+                // 未サインインや圏外の間、集計のたびに送り直さない。
+                if let failedAt, now().timeIntervalSince(failedAt) < Self.minimumInterval { return }
                 guard isDue(snapshot) else { return }
                 defaults.set(true, forKey: Self.publishedKey)
                 try await cloud.save(snapshot)
@@ -50,9 +53,12 @@ public final class SnapshotPublisher: ObservableObject {
                 lastSavedAt = nil
             }
             problem = nil
+            failedAt = nil
         } catch let error as CKError where error.code == .notAuthenticated {
+            failedAt = now()
             problem = "iCloud にサインインしてください"
         } catch {
+            failedAt = now()
             problem = "iCloud に送れませんでした"
         }
     }

@@ -53,6 +53,12 @@ private func snapshot(_ accounts: [MacSnapshot.Account], version: Int = 1, writt
         #expect(window?.remaining(at: now) == 100)
     }
 
+    @Test func oldLimitsDateTheValueByWhenTheyWereChecked() {
+        let old = now.addingTimeInterval(-10_800)
+        #expect(SnapshotReading.asOf(account(checkedAt: old), writtenAt: now) == old)
+        #expect(SnapshotReading.asOf(account(checkedAt: now.addingTimeInterval(-600)), writtenAt: now) == now)
+    }
+
     @Test func sameContentIgnoresTimestamps() {
         let later = now.addingTimeInterval(600)
         let first = snapshot([account()])

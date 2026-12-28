@@ -73,6 +73,19 @@ struct SnapshotPublisherTests {
         #expect(await cloud.saved.count == 2)
     }
 
+    @Test func failedSaveWaitsBeforeRetrying() async {
+        await cloud.fail(with: CKError(.networkUnavailable))
+        let publisher = publisher()
+        await publisher.update(snapshot(tokens: 1), isEnabled: true)
+        await cloud.fail(with: nil)
+        clock.time += 299
+        await publisher.update(snapshot(tokens: 1), isEnabled: true)
+        #expect(await cloud.saved.isEmpty)
+        clock.time += 2
+        await publisher.update(snapshot(tokens: 1), isEnabled: true)
+        #expect(await cloud.saved.count == 1)
+    }
+
     @Test func turningOffDeletesOnce() async {
         let publisher = publisher()
         await publisher.update(snapshot(tokens: 1), isEnabled: true)
@@ -97,6 +110,7 @@ struct SnapshotPublisherTests {
         await publisher.update(snapshot(tokens: 1), isEnabled: true)
         #expect(publisher.problem == "iCloud にサインインしてください")
         await cloud.fail(with: CKError(.networkUnavailable))
+        clock.time += 301
         await publisher.update(snapshot(tokens: 1), isEnabled: true)
         #expect(publisher.problem == "iCloud に送れませんでした")
     }

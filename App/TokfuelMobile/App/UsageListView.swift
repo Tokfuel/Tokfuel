@@ -82,6 +82,9 @@ private struct AccountRow: View {
                 .environment(\.locale, Locale(identifier: "ja_JP"))
                 .accessibilityElement(children: .combine)
             }
+            if line.asOf != line.writtenAt {
+                Text("上限は\(line.ageText(at: now))です").font(.caption).foregroundStyle(.secondary)
+            }
         }
         .padding(.vertical, 4)
     }
