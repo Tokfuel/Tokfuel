@@ -33,6 +33,8 @@ UI や配布に触れた変更では、必要に応じて `bash Scripts/build.sh
 自動マージはしない。main は承認を必須にしていて、`GITHUB_TOKEN` でのマージは `release.yml` も起動しない。
 途中で失敗した版はタグが付かないので、直してからジョブを再実行すればよい。
 
+GitHub Actions が使えないときは、手元の Mac から同じ手順で出せる（[local-release.md](local-release.md)）。
+
 ## UI 変更の追加要件
 
 表示を変える PR では、同じ差分で次も更新する。
