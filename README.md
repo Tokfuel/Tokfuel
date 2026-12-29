@@ -40,15 +40,15 @@
 
 - 📊 **Open it to switch between limits, cost, and tokens**
 
-  Limits opens first, lining up what's left of the 5-hour and weekly windows, when they reset, and
-  today's use for each account. The vertical mark on each limit is where even use would put you; a
-  bar shorter than the mark means you're going too fast. Cost and tokens show bars for the last
-  24 hours, 7, 30, or 90 days, with breakdowns by account, model, and project.
+  Limits opens first, lining up what's left of the 5-hour and weekly windows and when they reset.
+  Healthy windows stay calm in neutral gray so warnings stand out immediately. Cost and tokens let
+  you switch the chart between smooth trend curves, cumulative pace, and a weekday-by-hour heatmap,
+  and flip a single breakdown view across accounts, models, projects, and token types.
 
-- 🔎 **Narrow it to just the work account in one click**
+- 🔎 **Narrow it to just the work account**
 
-  The account buttons across the top pick which accounts to show. Your choice applies to all three
-  screens and is still set the next time you open it.
+  Pick an account from the scope menu at the top and clear it in one click. Your choice applies to
+  all three screens and is still set the next time you open it.
 
 - 💴 **Never mix flat-rate and pay-as-you-go**
 

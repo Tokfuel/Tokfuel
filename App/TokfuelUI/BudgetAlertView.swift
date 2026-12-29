@@ -34,7 +34,7 @@ public struct BudgetAlertView: View {
                         .font(.callout.weight(.medium))
                 }
                 .monospacedDigit()
-                LimitMeter(fraction: status.fraction, color: accent)
+                LimitMeter(fraction: status.fraction, level: status.level)
                     .accessibilityHidden(true)
             }
             HStack {

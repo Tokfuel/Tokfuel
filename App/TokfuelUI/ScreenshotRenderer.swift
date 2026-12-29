@@ -58,6 +58,23 @@ public enum ScreenshotRenderer {
             let store = fixtureStore()
             store.tab = .tokens
             store.range = .day
+            store.breakdownTab = .tokenKinds
+            return try panel(store)
+        }),
+        ("panel-cumulative", {
+            let store = fixtureStore()
+            store.tab = .cost
+            store.range = .month
+            store.chartMode = .cumulative
+            store.breakdownTab = .models
+            return try panel(store)
+        }),
+        ("panel-heatmap", {
+            let store = fixtureStore()
+            store.tab = .tokens
+            store.range = .month
+            store.chartMode = .heatmap
+            store.breakdownTab = .projects
             return try panel(store)
         }),
         ("panel-limits", { try panel(fixtureStore()) }),
