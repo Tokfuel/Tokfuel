@@ -245,23 +245,12 @@ public struct UsagePanel: View {
     @ViewBuilder
     private var limitsView: some View {
         let now = store.now()
-        let hasPace = store.activeAccounts.contains { account in
-            store.limits(of: account)?.windows.contains { $0.timeLeft(at: now) != nil } == true
-        }
+        let windows = store.activeAccounts.flatMap { store.limits(of: $0)?.windows ?? [] }
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(settings.showsRemaining ? "残り枠" : "使用済み")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                if hasPace {
-                    Text("｜ 均等ペース")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
-            }
-            .padding(.horizontal, 2)
+            LimitColumnHeader(showsRemaining: settings.showsRemaining, hasWindows: !windows.isEmpty,
+                              hasPace: windows.contains { $0.timeLeft(at: now) != nil },
+                              hasReset: windows.contains { $0.resetsAt != nil })
+                .padding(.horizontal, 12)
 
             VStack(spacing: 0) {
                 ForEach(Array(store.activeAccounts.enumerated()), id: \.element.id) { index, account in

@@ -44,6 +44,43 @@ struct LimitMeter: View {
     }
 }
 
+private enum LimitColumn {
+    static let spacing: CGFloat = 8
+    static let label: CGFloat = 72
+    static let percent: CGFloat = 54
+    static let reset: CGFloat = 74
+}
+
+/// 行ごとに「残り」「後に回復」と繰り返すと数字が埋もれるが、どこにも無いと使った量と読み違える。
+struct LimitColumnHeader: View {
+    let showsRemaining: Bool
+    let hasWindows: Bool
+    let hasPace: Bool
+    let hasReset: Bool
+
+    var body: some View {
+        HStack(spacing: LimitColumn.spacing) {
+            Text("上限")
+                .accessibilityAddTraits(.isHeader)
+                .frame(width: LimitColumn.label, alignment: .leading)
+            Text(hasPace ? "｜ 均等ペース" : "")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                Text(hasWindows ? (showsRemaining ? "残り" : "使用") : "")
+                    .frame(width: LimitColumn.percent, alignment: .trailing)
+                Text(hasReset ? "回復まで" : "")
+                    .frame(width: LimitColumn.reset, alignment: .trailing)
+            }
+            .accessibilityHidden(true)
+        }
+        .font(.caption.weight(.medium))
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+    }
+}
+
 struct LimitRow: View {
     let window: LimitStatus.Window
     let showsRemaining: Bool
@@ -86,13 +123,13 @@ struct LimitRow: View {
 
     var body: some View {
         // 列の幅を固定して、アカウントをまたいでも棒の長さを見比べられるようにする。
-        HStack(spacing: 8) {
+        HStack(spacing: LimitColumn.spacing) {
             Text(window.label)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.82)
-                .frame(width: 72, alignment: .leading)
+                .frame(width: LimitColumn.label, alignment: .leading)
             LimitMeter(fraction: percent / 100, pace: pace, level: level)
             HStack(spacing: 3) {
                 if level != .ok {
@@ -105,13 +142,13 @@ struct LimitRow: View {
                     .foregroundStyle(level.color ?? .primary)
                     .monospacedDigit()
             }
-            .frame(width: 54, alignment: .trailing)
+            .frame(width: LimitColumn.percent, alignment: .trailing)
             Text(resetCompact)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
                 .lineLimit(1)
-                .frame(width: 74, alignment: .trailing)
+                .frame(width: LimitColumn.reset, alignment: .trailing)
         }
         .help(isAheadOfPace
               ? "目印より速いペースで使っています。このまま続けると、回復する前に尽きます。"
