@@ -61,7 +61,7 @@ struct UsageLedgerTests {
     @Test func 同じ名前のフォルダは親の名前で見分ける() {
         let ledger = ledger([entry(date(7, 16), 3, project: "/work/app"), entry(date(7, 16), 2, project: "/home/app"),
                              entry(date(7, 16), 1, project: nil),
-                             entry(date(7, 16), 0.5, project: NSHomeDirectory())])
+                             entry(date(7, 16), 0.5, project: UserHome.path)])
         #expect(ledger.rows(in: day, by: .project, metric: .cost).map(\.title)
                 == ["work/app", "home/app", "プロジェクト不明", "ホームフォルダ"])
     }

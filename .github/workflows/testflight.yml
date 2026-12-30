@@ -1,0 +1,87 @@
+name: TestFlight
+
+# アプリが変わる変更が main に入るたび、sandbox 版を TestFlight の社内テスターへ配る。
+# GitHub Release（DMG）は release.yml が別に出す。版は上げず、ビルド番号だけを毎回増やす。
+on:
+  push:
+    branches: [main]
+    paths:
+      - "App/**"
+      - "!App/Tests/**"
+      - "Package.swift"
+      - "Package.resolved"
+      - "Info.plist"
+      - "Tokfuel.entitlements"
+      - "Assets/AppIcon.icns"
+      - "Scripts/testflight.sh"
+      - "Scripts/package-app.sh"
+      - ".github/workflows/testflight.yml"
+  workflow_dispatch: # 証明書を入れ替えたあとの確認や、失敗した配布のやり直しに使う
+
+permissions:
+  contents: read
+
+# 続けてマージしたら、古いほうは待たせず最新だけを配る。送っている途中のものは止めない。
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    name: Build & upload
+    # App Store Connect は macOS 26 SDK 以降で作ったものしか受け付けない。
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Show toolchain
+        run: |
+          swift --version
+          xcodebuild -version
+
+      # 秘密情報は使うステップにだけ渡す。
+      - name: Import signing certificates
+        env:
+          MAS_APP_P12: ${{ secrets.MAS_APP_P12 }}
+          MAS_INSTALLER_P12: ${{ secrets.MAS_INSTALLER_P12 }}
+          MAS_P12_PASSWORD: ${{ secrets.MAS_P12_PASSWORD }}
+          MAS_PROVISIONING_PROFILE: ${{ secrets.MAS_PROVISIONING_PROFILE }}
+        run: |
+          if [ -z "$MAS_APP_P12" ]; then
+            echo "::error::署名用の Secrets がありません。Scripts/setup-testflight-signing.sh を実行してください"
+            exit 1
+          fi
+          KEYCHAIN_PATH="$RUNNER_TEMP/testflight.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          for name in MAS_APP_P12 MAS_INSTALLER_P12; do
+            echo "${!name}" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+            security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN_PATH" -P "$MAS_P12_PASSWORD" \
+              -T /usr/bin/codesign -T /usr/bin/productbuild
+            rm -f "$RUNNER_TEMP/cert.p12"
+          done
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')
+          echo "$MAS_PROVISIONING_PROFILE" | base64 --decode > "$RUNNER_TEMP/Tokfuel.provisionprofile"
+
+      - name: Build, sign & upload
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+        run: |
+          APP_STORE_CONNECT_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$APP_STORE_CONNECT_KEY_PATH"' EXIT
+          echo "$APP_STORE_CONNECT_KEY" | base64 --decode > "$APP_STORE_CONNECT_KEY_PATH"
+          export APP_STORE_CONNECT_KEY_PATH
+          export PROVISIONING_PROFILE_PATH="$RUNNER_TEMP/Tokfuel.provisionprofile"
+          bash Scripts/testflight.sh upload
+
+      - name: Delete the signing keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/testflight.keychain-db" || true

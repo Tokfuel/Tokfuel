@@ -21,6 +21,7 @@ add an ADR or change its status.
 | 0001 | Keep app-related trees under App/ | Accepted | Fix app and `App/Tests/` (UT/IT/TestDocs/E2E) under `App/` | [0001-app-tree.md](0001-app-tree/0001-app-tree.md) |
 | 0002 | Split SPM targets into UI / Store / sources layers | Proposed | Match fetch → shape → present as UI → Store → sources | [0002-layer-spm-modules.md](0002-layer-spm-modules/0002-layer-spm-modules.md) |
 | 0003 | Build a native usage ledger and show limits and cost per account | Proposed | Replace retok with Swift; show limits, cost, and tokens per account | [0003-native-usage-ledger.md](0003-native-usage-ledger/0003-native-usage-ledger.md) |
+| 0004 | Ship a sandboxed build to TestFlight automatically | Proposed | Keep the DMG; give internal testers a sandboxed build that can read the home folder | [0004-testflight-sandbox-build.md](0004-testflight-sandbox-build/0004-testflight-sandbox-build.md) |
 
 ### Catalog status guide
 

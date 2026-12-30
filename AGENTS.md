@@ -58,8 +58,9 @@ UT [`UnitTests/`](App/Tests/UnitTests/)、IT [`IntegrationTests/`](App/Tests/Int
       （`api.github.com/repos/Tokfuel/Tokfuel/releases/latest`）を起動時に 1 回、以後 1 時間
       ごとにポーリングして新しいバージョンを検知する。リリースアセットのダウンロードは、
       ユーザーが画面の「アップデート」を選んだときだけ GitHub から
-      行う。これらのリクエストに使用状況データ、トランスクリプト、識別子は載らない。
-   5. **配布ビルドのみ**（`Scripts/release.sh` の `-DTOKFUEL_DISTRIBUTION`）、
+      行う。これらのリクエストに使用状況データ、トランスクリプト、識別子は載らない。TestFlight 版は
+      TestFlight が更新するので、この確認をしない。
+   5. **配布ビルドのみ**（`Scripts/release.sh` と `Scripts/testflight.sh` の `-DTOKFUEL_DISTRIBUTION`）、
       Firebase Crashlytics へクラッシュレポートを送る（同意プロンプトなし。プロンプトや
       コストは載せない）。開発用ビルドでは `FirebaseApp.configure()` を呼ばない。
    6. **配布ビルドかつ**ユーザーがオフにしていないときだけ、Firebase Analytics へ匿名のアプリ UI イベントを

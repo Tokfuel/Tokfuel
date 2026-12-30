@@ -222,6 +222,24 @@ struct OpenCodeSourceTests {
         #expect(reading.entries.first?.tokens == TokenUsage(input: 10, cacheRead: 80, cacheWrite: 5, output: 5))
     }
 
+    @Test func 書き込めない場所にあるWALのDBも読める() async throws {
+        let home = try temporaryDirectory()
+        let root = home.appendingPathComponent(".local/share/opencode")
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+            try? FileManager.default.removeItem(at: home)
+        }
+        try makeDatabase(home: home, [
+            "PRAGMA journal_mode = WAL",
+            "CREATE TABLE message (id TEXT, session_id TEXT, time_created INTEGER, data TEXT)",
+            "INSERT INTO message VALUES ('a','s',1000,'\(message("paid", cost: 0.5))')"
+        ])
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
+        let reading = await OpenCodeSource(home: home).load(isUserInitiated: false)
+        #expect(reading.problem == nil)
+        #expect(reading.entries.map(\.model) == ["paid"])
+    }
+
     @Test func 知らない形のDBは使っていないことにしない() async throws {
         let home = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: home) }

@@ -38,11 +38,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private static func discoverFolders(_ settings: AppSettings) -> [AccountFolder] {
-        AccountFolder.discover(home: FileManager.default.homeDirectoryForCurrentUser, extra: settings.extraFolders)
+        AccountFolder.discover(home: UserHome.url, extra: settings.extraFolders)
     }
 
     private static func makeSources(_ folders: [AccountFolder]) -> [any UsageSource] {
-        let home = FileManager.default.homeDirectoryForCurrentUser
+        let home = UserHome.url
         let storage = UsageHistoryStorage.directory
         return folders.map { $0.source(storage: storage) } + [
             CursorSource(storage: storage),
@@ -82,7 +82,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         }
         timer?.tolerance = 60
-        updater.startPeriodicChecks()
+        // TestFlight 版は TestFlight が更新する。sandbox の中では自分を差し替えられない。
+        if !AppSandbox.isActive { updater.startPeriodicChecks() }
         AnalyticsService.shared.start()
 
         // 起動直後は項目の位置が決まっておらず、吹き出しが画面の隅に出てしまう。

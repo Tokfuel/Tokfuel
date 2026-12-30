@@ -165,7 +165,7 @@ public struct UsageLedger: Sendable {
         return Dictionary(uniqueKeysWithValues: keys.map { key in
             guard !key.isEmpty else { return (key, "プロジェクト不明") }
             // ユーザー名のフォルダ名だけでは、そういうプロジェクトがあるように見える。
-            guard key != NSHomeDirectory() else { return (key, "ホームフォルダ") }
+            guard key != UserHome.path else { return (key, "ホームフォルダ") }
             let name = (key as NSString).lastPathComponent
             guard (names[name]?.count ?? 0) > 1 else { return (key, name) }
             let parent = ((key as NSString).deletingLastPathComponent as NSString).lastPathComponent
