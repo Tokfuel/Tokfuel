@@ -30,8 +30,8 @@
 | やりたいこと | コマンド / 手順 |
 |---|---|
 | 初回セットアップ | `bash Scripts/setup.sh` |
-| ユニットテスト | `swift test` |
-| リリースビルド | `swift build -c release` |
+| ユニットテスト | `bash Scripts/swift.sh test` |
+| リリースビルド | `bash Scripts/swift.sh build -c release` |
 | インストールして起動 | `bash Scripts/build.sh` |
 | スクリーンショット更新 | `bash Scripts/screenshot.sh` |
 | Issue 起票 | [`ideation`](../../.agents/skills/ideation/SKILL.md) |

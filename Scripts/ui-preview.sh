@@ -11,7 +11,8 @@ PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 OUT_DIR="${1:-$PROJECT_DIR/.build/ui-preview}"
 
 cd "$PROJECT_DIR"
-swift build
+source "$PROJECT_DIR/Scripts/xcode.sh"
+xcrun swift build
 "$PROJECT_DIR/.build/debug/Tokfuel" --ui-preview "$OUT_DIR" -AppleAccentColor 4
 
 # ウィンドウサーバに繋がらない環境では中身が空の画像ができてしまう。それを見逃さないよう、

@@ -13,6 +13,7 @@ PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 DIST_DIR="$PROJECT_DIR/dist"
 APP_DIR="$DIST_DIR/${APP_NAME}.app"
 source "$PROJECT_DIR/Scripts/package-app.sh"
+source "$PROJECT_DIR/Scripts/xcode.sh"
 
 default_version() {
   /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PROJECT_DIR/Info.plist"
@@ -26,10 +27,10 @@ cd "$PROJECT_DIR"
 # -DTOKFUEL_DISTRIBUTION が付いたビルドだけ Crashlytics / Analytics を有効化する（#22）。
 # 手元の swift build / Scripts/build.sh には付けない。
 BUILD_FLAGS=(-c release --arch arm64 --arch x86_64 -Xswiftc -DTOKFUEL_DISTRIBUTION)
-swift build "${BUILD_FLAGS[@]}"
+xcrun swift build "${BUILD_FLAGS[@]}"
 
 # 成果物の場所は Xcode のバージョンで変わるので、決め打ちせず SwiftPM に聞く。
-BUILD_DIR="$(swift build "${BUILD_FLAGS[@]}" --show-bin-path)"
+BUILD_DIR="$(xcrun swift build "${BUILD_FLAGS[@]}" --show-bin-path)"
 
 echo "Packaging .app bundle..."
 rm -rf "$DIST_DIR"

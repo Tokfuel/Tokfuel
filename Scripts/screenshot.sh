@@ -23,7 +23,8 @@ else
 fi
 
 cd "$PROJECT_DIR"
-swift build
+source "$PROJECT_DIR/Scripts/xcode.sh"
+xcrun swift build
 
 # 1 回だけ描画し、必要なら同じ PNG を両パスへ配る（描画コストを二重に払わない）。
 PRIMARY="${OUTS[0]}"

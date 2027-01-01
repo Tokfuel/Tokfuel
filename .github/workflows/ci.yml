@@ -37,8 +37,11 @@ jobs:
           swift --version
           xcodebuild -version
 
+      - name: Xcode selection
+        run: bash Scripts/test-xcode.sh
+
       - name: Unit Test
-        run: swift test
+        run: bash Scripts/swift.sh test
 
   # 配布物の組み立てはテストでは壊れたことに気づけず、リリース当日に初めて失敗していた。
   # 本番と同じスクリプトで DMG まで作り、できたアプリが起動して履歴を読むところまで見る。

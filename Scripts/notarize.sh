@@ -6,6 +6,8 @@
 #             APP_STORE_CONNECT_KEY_PATH（.p8 のパス）
 set -euo pipefail
 
+source "$(cd "$(dirname "$0")" && pwd)/xcode.sh"
+
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 DIST_DIR="$PROJECT_DIR/dist"
 
