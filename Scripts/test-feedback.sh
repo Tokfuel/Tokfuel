@@ -29,10 +29,10 @@ check() {
     label:{name:"0-feedback-go 🚦"}}]}}}}}' | jq "$2" > "$WORK/issue.json"
   jq -n '{headRefOid:"abc",state:"OPEN",isDraft:false,isCrossRepository:false,headRefName:"claude/feedback-7",
     author:{login:"owner"},mergeable:"MERGEABLE",additions:10,deletions:2,changedFiles:1,reviews:[],
-    files:[{path:"App/TokfuelUI/UsagePanel.swift"}],closingIssuesReferences:[{number:7}],
+    files:[{path:"App/TokfuelUI/Panel/UsagePanel.swift"}],closingIssuesReferences:[{number:7}],
     statusCheckRollup:[{name:"Unit Test",conclusion:"SUCCESS"},{name:"Package & launch",conclusion:"SUCCESS"},
     {name:"preview",conclusion:"SKIPPED"}]}' | jq "$3" > "$WORK/pr.json"
-  printf 'diff --git a/App/TokfuelUI/UsagePanel.swift b/App/TokfuelUI/UsagePanel.swift\n+++ b/x\n%s\n' "$4" > "$WORK/diff.txt"
+  printf 'diff --git a/App/TokfuelUI/Panel/UsagePanel.swift b/App/TokfuelUI/Panel/UsagePanel.swift\n+++ b/x\n%s\n' "$4" > "$WORK/diff.txt"
   out="$(bash "$SCRIPT" can-merge 1 2>&1)" || status=$?
   if { [ -z "$5" ] && [ "$status" -eq 0 ]; } || { [ -n "$5" ] && [ "$status" -ne 0 ] && grep -q "$5" <<<"$out"; }; then
     echo "ok   $1"
