@@ -79,9 +79,12 @@ UT [`UnitTests/`](App/Tests/UnitTests/)、IT [`IntegrationTests/`](App/Tests/Int
 ## 検証ゲート
 
 ```bash
-swift test               # ユニットテスト（App/Tests/UnitTests、Swift Testing）
-swift build -c release   # Scripts/build.sh がパッケージする構成
+bash Scripts/swift.sh test               # ユニットテスト（App/Tests/UnitTests、Swift Testing）
+bash Scripts/swift.sh build -c release   # Scripts/build.sh がパッケージする構成
 ```
+
+Xcode は 16 以上ならどれでもよい。選択中のものが使えなければ、入っている中から選ぶ
+（[local-development.md](Docs/handbook/local-development.md)）。
 
 CI（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）が、`App/Tokfuel`・
 `App/Tests`・`Package.swift` などを触った PR でユニットテストを実行する（docs / Site

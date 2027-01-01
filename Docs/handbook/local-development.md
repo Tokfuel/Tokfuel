@@ -1,7 +1,7 @@
 # ローカル開発
 
 - 読み手: Tokfuel をビルド・実行する開発者・エージェント
-- 前提: macOS 14+、Xcode / Swift 6
+- 前提: macOS 14+、Xcode 16 以上
 
 ## 初回セットアップ
 
@@ -9,7 +9,7 @@
 git clone https://github.com/Tokfuel/Tokfuel.git
 cd Tokfuel
 bash Scripts/setup.sh    # .githooks を core.hooksPath に登録
-swift build
+bash Scripts/swift.sh build
 ```
 
 Claude Code の transcript が `~/.claude/projects/` にあれば、UI を実データで試せる。
@@ -18,12 +18,18 @@ Claude Code の transcript が `~/.claude/projects/` にあれば、UI を実デ
 
 | コマンド | 用途 |
 |---|---|
-| `swift test` | ユニットテスト（`App/Tests/UnitTests`） |
-| `swift build -c release` | リリース構成のビルド |
-| `swift run -c release` | ソースから直接起動 |
+| `bash Scripts/swift.sh test` | ユニットテスト（`App/Tests/UnitTests`） |
+| `bash Scripts/swift.sh build -c release` | リリース構成のビルド |
+| `bash Scripts/swift.sh run -c release` | ソースから直接起動 |
 | `bash Scripts/build.sh` | `Tokfuel.app` を `/Applications` に配置して起動 |
 | `bash Scripts/build.sh --debug` | デバッグビルド（設定のデバッグ節が有効） |
 | `bash Scripts/screenshot.sh` | README / Site 用スクリーンショットを再生成 |
+
+## Xcode の選び方
+
+`Scripts/` のビルド用スクリプトは、選択中の Xcode（`xcode-select`、`DEVELOPER_DIR`）が 16 以上で使えればそれを使う。使えなければ、`/Applications` にある 16 以上の Xcode から、正式版の新しい順、次に beta の新しい順で選び、選んだものを表示する。システムの設定は変えない。
+
+`swift` を直接呼ぶときは選び直さない。`invalid active developer path` が出たら `bash Scripts/swift.sh` を使うか、`sudo xcode-select -s <Xcode のパス>` で直す。
 
 ## スクリーンショット
 

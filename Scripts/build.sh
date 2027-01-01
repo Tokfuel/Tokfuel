@@ -6,6 +6,7 @@ BUNDLE_NAME="Tokfuel"
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_DIR="/Applications/${APP_NAME}.app"
 source "$PROJECT_DIR/Scripts/package-app.sh"
+source "$PROJECT_DIR/Scripts/xcode.sh"
 
 # 既定は配布と同じ release 構成。--debug は開発者向けのデバッグセクション
 # （設定の一番下）を含む debug 構成を入れる。配布物には使わない。
@@ -17,7 +18,7 @@ BUILD_DIR="$PROJECT_DIR/.build/$CONFIG"
 
 echo "Building $APP_NAME ($CONFIG)..."
 cd "$PROJECT_DIR"
-swift build -c "$CONFIG" 2>&1
+xcrun swift build -c "$CONFIG" 2>&1
 
 echo "Packaging .app bundle..."
 # 組み立てに失敗したとき、使えていたアプリまで失わないよう、完成してから差し替える。

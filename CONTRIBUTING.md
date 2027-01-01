@@ -25,8 +25,8 @@ git clone https://github.com/akidon0000/Tokfuel.git
 cd Tokfuel
 
 bash Scripts/setup.sh             # install local git hooks (.githooks)
-swift build            # debug build
-swift run -c release   # run the app from source
+bash Scripts/swift.sh build       # debug build (any Xcode 16 or later)
+bash Scripts/swift.sh run -c release  # run the app from source
 bash Scripts/build.sh             # package + install Tokfuel.app to /Applications
 bash Scripts/screenshot.sh        # regenerate README + Site screenshots from the real UI
 ```
@@ -63,7 +63,7 @@ swift Assets/make-icon.swift   # rewrites Assets/AppIcon.iconset/ and Assets/App
 
 ### PR checklist
 
-- [ ] Builds cleanly: `swift build -c release`
+- [ ] Builds cleanly: `bash Scripts/swift.sh build -c release`
 - [ ] Runs and behaves as expected on macOS 14+
 - [ ] UI changes include a screenshot or short GIF (maintainers can also add the `ui-preview 📸` label to a same-repo PR to have a bot render the menu bar, usage panel, settings, and cap alert — see `.github/workflows/ui-preview.yml`)
 - [ ] README / README.ja.md updated if user-visible behavior changed
@@ -105,8 +105,8 @@ git clone https://github.com/akidon0000/Tokfuel.git
 cd Tokfuel
 
 bash Scripts/setup.sh             # ローカルの git hooks（.githooks）を取り込む
-swift build            # デバッグビルド
-swift run -c release   # ソースから実行
+bash Scripts/swift.sh build       # デバッグビルド（Xcode 16 以上ならどれでも）
+bash Scripts/swift.sh run -c release  # ソースから実行
 bash Scripts/build.sh             # Tokfuel.app をパッケージして /Applications にインストール
 bash Scripts/screenshot.sh        # README + Site のスクリーンショットを実物の UI から再生成
 ```
@@ -140,7 +140,7 @@ swift Assets/make-icon.swift   # Assets/AppIcon.iconset/ と Assets/AppIcon.icns
 
 ### PR チェックリスト
 
-- [ ] ビルドが通る: `swift build -c release`
+- [ ] ビルドが通る: `bash Scripts/swift.sh build -c release`
 - [ ] macOS 14+ で意図どおりに動く
 - [ ] UI 変更はスクリーンショットか短い GIF を添付（同一リポジトリの PR なら `ui-preview 📸` ラベルを付けて、メニューバー・使用状況・設定・キャップのお知らせをまとめてボットに撮らせてもよい。fork からの PR では GitHub の権限制約で動かない — `.github/workflows/ui-preview.yml` 参照）
 - [ ] ユーザーから見える変更があれば README / README.ja.md も更新

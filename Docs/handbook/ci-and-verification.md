@@ -6,8 +6,8 @@
 ## ローカル（必須）
 
 ```bash
-swift test
-swift build -c release
+bash Scripts/swift.sh test
+bash Scripts/swift.sh build -c release
 ```
 
 UI や配布に触れた変更では、必要に応じて `bash Scripts/build.sh` や `bash Scripts/screenshot.sh` も実行する。
