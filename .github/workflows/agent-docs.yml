@@ -1,0 +1,29 @@
+name: Agent docs
+
+# .apm/ の正本を直したのに展開を忘れると、エージェントは古い規約のまま動く。
+on:
+  pull_request:
+    paths:
+      - ".apm/**"
+      - ".agents/**"
+      - ".claude/**"
+      - "AGENTS.md"
+      - "apm.yml"
+      - "Scripts/*setup.sh"
+      - ".github/workflows/agent-docs.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Generated files are up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Test the setup check
+        run: bash Scripts/test-check-setup.sh
+
+      - name: Compare with .apm
+        run: bash Scripts/check-setup.sh --strict

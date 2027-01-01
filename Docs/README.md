@@ -23,4 +23,4 @@
 
 ## Skills
 
-エージェント向け手順の正本は [`.agents/skills/`](../.agents/skills/)（[handbook/skills.md](handbook/skills.md)）。
+エージェント向け手順の正本は [`.apm/skills/`](../.apm/skills/)（[handbook/skills.md](handbook/skills.md)）。

@@ -16,6 +16,7 @@ UI や配布に触れた変更では、必要に応じて `bash Scripts/build.sh
 
 | Workflow | トリガー | 内容 |
 |---|---|---|
+| [agent-docs.yml](../../.github/workflows/agent-docs.yml) | `.apm/` と展開先の変更 | 正本と展開先がずれていないか |
 | [ci.yml](../../.github/workflows/ci.yml) | `App/**` 等の変更 | macOS 上で `swift test`。配布物を組み立て、起動するところまで確かめる |
 | [site-ci.yml](../../.github/workflows/site-ci.yml) | `Site/**` の変更 | Site のビルド |
 | [ui-preview.yml](../../.github/workflows/ui-preview.yml) | ラベル `ui-preview 📸` | メニューバー、使用状況、設定などの画像プレビュー |
@@ -41,7 +42,7 @@ UI や配布に触れた変更では、必要に応じて `bash Scripts/build.sh
 - [ui-preview.yml](../../.github/workflows/ui-preview.yml) の `ORDER` / `screen_title`
 - Point-Free VRT 参考画像（`SNAPSHOT_TESTING_RECORD=all swift test --filter MatchesReference`）
 
-詳細は [AGENTS.md](../../AGENTS.md) の検証ゲート節と [implementation](../../.agents/skills/implementation/SKILL.md) スキル。
+詳細は [AGENTS.md](../../AGENTS.md) の検証ゲート節と [implementation](../../.apm/skills/implementation/SKILL.md) スキル。
 
 ## TestDocs
 

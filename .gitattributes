@@ -1,0 +1,21 @@
+# BEGIN apm generated files: /
+/.agents/skills/auto-create-documentation/SKILL.md linguist-generated
+/.agents/skills/create-pr/SKILL.md linguist-generated
+/.agents/skills/create-pr/templates/default.md linguist-generated
+/.agents/skills/feedback/SKILL.md linguist-generated
+/.agents/skills/ideation/SKILL.md linguist-generated
+/.agents/skills/implementation/SKILL.md linguist-generated
+/.agents/skills/japanese-tech-writing/SKILL.md linguist-generated
+/.agents/skills/task-select/SKILL.md linguist-generated
+/.agents/skills/write-adr/SKILL.md linguist-generated
+/.claude/rules/tokfuel.md linguist-generated
+/.claude/skills/auto-create-documentation/SKILL.md linguist-generated
+/.claude/skills/create-pr/SKILL.md linguist-generated
+/.claude/skills/create-pr/templates/default.md linguist-generated
+/.claude/skills/feedback/SKILL.md linguist-generated
+/.claude/skills/ideation/SKILL.md linguist-generated
+/.claude/skills/implementation/SKILL.md linguist-generated
+/.claude/skills/japanese-tech-writing/SKILL.md linguist-generated
+/.claude/skills/task-select/SKILL.md linguist-generated
+/.claude/skills/write-adr/SKILL.md linguist-generated
+# END apm generated files: /

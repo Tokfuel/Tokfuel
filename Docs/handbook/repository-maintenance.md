@@ -14,11 +14,11 @@
 | ユーザー向け法務 | `Docs/legal/` | PRIVACY / TERMS（日英） |
 | 意思決定 | `Docs/adr/` | 長く残る選択と理由（日英ディレクトリ） |
 | 運用知識 | `Docs/handbook/` | 現在の手順と正本への入口 |
-| Agent Skills | `.agents/skills/` | エージェント手順 |
+| Agent Skills、作業合意 | `.apm/` | エージェント手順。`AGENTS.md` などはここから作る |
 
 ## ADR に記録する変更
 
-次の変更は [`write-adr`](../../.agents/skills/write-adr/SKILL.md) で ADR を起票する。既存決定を変えるときは旧 ADR の `status` と置換先を更新する。
+次の変更は [`write-adr`](../../.apm/skills/write-adr/SKILL.md) で ADR を起票する。既存決定を変えるときは旧 ADR の `status` と置換先を更新する。
 
 - アーキテクチャ、モジュール境界、外部依存の採用・不採用
 - ローカルオンリー・ゼロセットアップなどグラウンドルールの変更
@@ -46,4 +46,4 @@
 3. `Docs/handbook/README.md`、`Docs/adr/README.ja.md`、必要なら `AGENTS.md` / `README` のリンクを同期する
 4. どの記録を更新したか、または更新不要と判断した理由を完了報告に含める
 
-この確認は [`auto-create-documentation`](../../.agents/skills/auto-create-documentation/SKILL.md) スキルと AGENTS.md の指示で行う。コード内部だけの局所修正には適用しない。
+この確認は [`auto-create-documentation`](../../.apm/skills/auto-create-documentation/SKILL.md) スキルと AGENTS.md の指示で行う。コード内部だけの局所修正には適用しない。

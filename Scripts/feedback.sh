@@ -15,7 +15,7 @@ NEEDS_INFO="needs info ❓"
 MAX_LINES=400
 REQUIRED_CHECKS=("Unit Test" "Package & launch")
 # 配布、通信、権限、規約に触れる変更は、テストが通っていても人が見る。
-PROTECTED='^(\.github/|\.githooks/|\.agents/|Scripts/|Package\.(swift|resolved)$|Info\.plist$|.*\.entitlements$|AGENTS\.md$|CLAUDE\.md$|Docs/(legal|adr)/|App/TokfuelAnalytics/|App/TokfuelCursor/|App/TokfuelUI/UpdateChecker\.swift$|App/TokfuelCore/HTTPClient\.swift$)'
+PROTECTED='^(\.github/|\.githooks/|\.agents/|\.apm/|\.claude/|\.codex/|\.cursor/|apm\.(yml|lock\.yaml)$|\.gitattributes$|Scripts/|Package\.(swift|resolved)$|Info\.plist$|.*\.entitlements$|AGENTS\.md$|CLAUDE\.md$|Docs/(legal|adr)/|App/TokfuelAnalytics/|App/TokfuelCursor/|App/TokfuelUI/UpdateChecker\.swift$|App/TokfuelCore/HTTPClient\.swift$)'
 NETWORK='URLSession|URLRequest|NWConnection|https?://|Process\(\)|NSAppleScript|dlopen'
 
 is_admin() {
@@ -92,7 +92,7 @@ can_merge() {
 
   for check in "${REQUIRED_CHECKS[@]}"; do
     if ! jq -e --arg name "$check" '[.statusCheckRollup[] | select(.name == $name)] | length > 0 and all(.conclusion == "SUCCESS")' \
-      <<<"$data" >/dev/null; then reject "「$check」が通っていない"; fi
+      <<<"$data" >/dev/null; then reject "「${check}」が通っていない"; fi
   done
   if ! jq -e '.statusCheckRollup | all((.conclusion // .state) as $c | ["SUCCESS", "SKIPPED", "NEUTRAL"] | index($c))' \
     <<<"$data" >/dev/null; then reject "終わっていないか、失敗したチェックがある"; fi

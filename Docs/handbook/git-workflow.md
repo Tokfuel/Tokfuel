@@ -7,11 +7,11 @@
 
 | 作業 | 正本 |
 |---|---|
-| Pull Request 作成 | [.agents/skills/create-pr/SKILL.md](../../.agents/skills/create-pr/SKILL.md) |
-| PR 本文テンプレート（skill 用） | [.agents/skills/create-pr/templates/](../../.agents/skills/create-pr/templates/) |
+| Pull Request 作成 | [.apm/skills/create-pr/SKILL.md](../../.apm/skills/create-pr/SKILL.md) |
+| PR 本文テンプレート（skill 用） | [.apm/skills/create-pr/templates/](../../.apm/skills/create-pr/templates/) |
 | GitHub 上の PR テンプレート | [.github/PULL_REQUEST_TEMPLATE.md](../../.github/PULL_REQUEST_TEMPLATE.md) |
 
-Claude Code、Cursor、Codex は `.agents/skills/` を参照する（`.claude/skills` 等は symlink）。
+Claude Code は `.claude/skills/`、Cursor と Codex は `.agents/skills/` を読む。どちらも `.apm/skills/` から作る。
 
 ## ブランチ
 
@@ -37,4 +37,4 @@ Claude Code、Cursor、Codex は `.agents/skills/` を参照する（`.claude/sk
 3. テンプレートに沿って PR を作成する
 4. PR 前に [ci-and-verification.md](ci-and-verification.md) のゲートを満たす
 
-Issue 起票は [`ideation`](../../.agents/skills/ideation/SKILL.md)、実装は [`implementation`](../../.agents/skills/implementation/SKILL.md) を使う。
+Issue 起票は [`ideation`](../../.apm/skills/ideation/SKILL.md)、実装は [`implementation`](../../.apm/skills/implementation/SKILL.md) を使う。
