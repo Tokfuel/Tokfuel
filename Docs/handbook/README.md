@@ -11,7 +11,7 @@
 | [ci-and-verification.md](ci-and-verification.md) | CI とローカル検証ゲート |
 | [git-workflow.md](git-workflow.md) | ブランチ、コミット、Pull Request |
 | [feedback.md](feedback.md) | 利用者の声の受け取りから出荷まで |
-| [skills.md](skills.md) | Agent Skills の正本と symlink |
+| [skills.md](skills.md) | Agent Skills と作業合意の正本、展開、セットアップのお知らせ |
 | [repository-maintenance.md](repository-maintenance.md) | リポジトリ構成と変更記録の規約 |
 
 ## コードの正本
@@ -34,10 +34,10 @@
 | リリースビルド | `bash Scripts/swift.sh build -c release` |
 | インストールして起動 | `bash Scripts/build.sh` |
 | スクリーンショット更新 | `bash Scripts/screenshot.sh` |
-| Issue 起票 | [`ideation`](../../.agents/skills/ideation/SKILL.md) |
-| 実装 | [`implementation`](../../.agents/skills/implementation/SKILL.md) |
-| フィードバックの処理 | [`feedback`](../../.agents/skills/feedback/SKILL.md) |
-| PR 作成 | [`create-pr`](../../.agents/skills/create-pr/SKILL.md) |
+| Issue 起票 | [`ideation`](../../.apm/skills/ideation/SKILL.md) |
+| 実装 | [`implementation`](../../.apm/skills/implementation/SKILL.md) |
+| フィードバックの処理 | [`feedback`](../../.apm/skills/feedback/SKILL.md) |
+| PR 作成 | [`create-pr`](../../.apm/skills/create-pr/SKILL.md) |
 
 ## ADR
 

@@ -20,6 +20,7 @@ Tokfuel のアーキテクチャ決定の全体像。新規 ADR を追加・状�
 | 0001 | アプリ関連を App/ 配下に集約する | Accepted | 本体と `App/Tests/`（UT/IT/TestDocs/E2E）の親を `App/` に固定する | [0001-app-tree.ja.md](0001-app-tree/0001-app-tree.ja.md) |
 | 0002 | SPM を UI / Store / sources のレイヤーで分割する | Proposed | 取得→整形→表示に合わせ UI→Store→sources で割る | [0002-layer-spm-modules.ja.md](0002-layer-spm-modules/0002-layer-spm-modules.ja.md) |
 | 0003 | 使用履歴を自前の台帳に集計し、アカウントごとの残りとコストを見せる | Proposed | retok を外して Swift で集計し、残り、コスト、トークン数をアカウントごとに見せる | [0003-native-usage-ledger.ja.md](0003-native-usage-ledger/0003-native-usage-ledger.ja.md) |
+| 0004 | Agent Skills と作業合意を apm で管理し、展開先も git に入れる | Proposed | 正本を `.apm/` に置き、展開先もコミットして、clone しただけの人にも届ける | [0004-manage-agent-docs-with-apm.ja.md](0004-manage-agent-docs-with-apm/0004-manage-agent-docs-with-apm.ja.md) |
 
 ### 一覧の状態の見方
 
@@ -72,6 +73,6 @@ front matter の `status` / `proposed` / `accepted` / `issue` は両ファイル
 4. Consideration には **現状維持** を必ず含める
 5. 作業文書なので日本語は常体、英語は plain technical prose
 6. この README の一覧表に 1 行追加する（[English](README.md) の表も同様）
-7. 起案をエージェントに任せるときは [`write-adr`](../../.agents/skills/write-adr/SKILL.md) スキルを使う
+7. 起案をエージェントに任せるときは [`write-adr`](../../.apm/skills/write-adr/SKILL.md) スキルを使う
 
 大きな方針変更は、先に GitHub Issue（ラベル `ADR 🏯`）で議論し、合意した内容を ADR に落とす。

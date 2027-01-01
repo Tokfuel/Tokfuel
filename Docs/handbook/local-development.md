@@ -25,6 +25,10 @@ Claude Code の transcript が `~/.claude/projects/` にあれば、UI を実デ
 | `bash Scripts/build.sh --debug` | デバッグビルド（設定のデバッグ節が有効） |
 | `bash Scripts/screenshot.sh` | README / Site 用スクリーンショットを再生成 |
 
+## セットアップのお知らせ
+
+`bash Scripts/check-setup.sh` は、済んでいない準備があれば直し方を表示する。エージェントのセッション開始時と、コミット時にも出る（[skills.md](skills.md)）。
+
 ## Xcode の選び方
 
 `Scripts/` のビルド用スクリプトは、選択中の Xcode（`xcode-select`、`DEVELOPER_DIR`）が 16 以上で使えればそれを使う。使えなければ、`/Applications` にある 16 以上の Xcode から、正式版の新しい順、次に beta の新しい順で選び、選んだものを表示する。システムの設定は変えない。

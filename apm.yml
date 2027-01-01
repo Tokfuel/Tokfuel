@@ -1,0 +1,11 @@
+name: tokfuel
+version: 1.0.0
+description: Tokfuel の Agent Skills と作業合意
+author: Tokfuel
+targets:
+- claude
+- codex
+dependencies:
+  apm: []
+includes: auto
+scripts: {}

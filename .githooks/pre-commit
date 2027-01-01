@@ -30,3 +30,5 @@ check_ident() {
 
 check_ident "author" "$(git var GIT_AUTHOR_IDENT)"
 check_ident "committer" "$(git var GIT_COMMITTER_IDENT)"
+
+bash "$(git rev-parse --show-toplevel)/Scripts/check-setup.sh" >&2 || true

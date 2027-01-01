@@ -27,7 +27,7 @@ flowchart LR
 | 段階 | 担当 | 正本 |
 |---|---|---|
 | 受け取り | 利用者 | [feedback.yml](../../.github/ISSUE_TEMPLATE/feedback.yml) |
-| 精査、実装、マージ | エージェント | [feedback スキル](../../.agents/skills/feedback/SKILL.md) |
+| 精査、実装、マージ | エージェント | [feedback スキル](../../.apm/skills/feedback/SKILL.md) |
 | 進めてよいかの判定 | スクリプト | [feedback.sh](../../Scripts/feedback.sh) |
 
 アプリは GitHub の投稿画面をブラウザで開くだけで、自分からは何も送らない。入力欄にはアプリと macOS の

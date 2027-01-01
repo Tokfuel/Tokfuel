@@ -1,0 +1,378 @@
+lockfile_version: '4'
+apm_version: 1.0.2
+manifest_targets:
+- claude
+- codex
+dependencies: []
+deployments:
+- kind: project-relative
+  target: claude
+  value: .claude/rules/tokfuel.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:1b4873d8edbd0a23db8d5c15ae8a6f74f7afcbef61825bb09fd569fa00c8581e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/auto-create-documentation
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/auto-create-documentation/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:549d74f0dc35a8ae194bd74ae369f3d09d81bfb68afc4340b25d7db9af198dc1
+- kind: project-relative
+  target: claude
+  value: .claude/skills/create-pr
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/create-pr/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:ecf59d8c1cb4420493bfd75736a771951a4ef86ecfebde31564c53cc5b22fb4a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/create-pr/templates/default.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:a2cdff693634460b6065b3834b7f545b64d201029d8eef96aecc50af140272ce
+- kind: project-relative
+  target: claude
+  value: .claude/skills/feedback
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/feedback/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:48f073eb053108c74bdc192668cb9c132392d415d9ab42b35b4f7d5f458e6a21
+- kind: project-relative
+  target: claude
+  value: .claude/skills/ideation
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/ideation/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:88bb471aa7daea2449c0d11261b2717b458e530a9fce513eb17ada54f5bac0fc
+- kind: project-relative
+  target: claude
+  value: .claude/skills/implementation
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/implementation/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:bbffa5d72b5bb44c304d605d23082047509c161b68d5db45db017eb5cb5089f2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/japanese-tech-writing
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/japanese-tech-writing/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:99fc6ac0c8c0336bfcb596246839f4eb5de9b4fd82112ea8fe7a1e85f6ac71c4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/task-select
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/task-select/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:8c91d478ff505673743cc07ee6ee741ba976f6662e9704bc06762401f69471df
+- kind: project-relative
+  target: claude
+  value: .claude/skills/write-adr
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/write-adr/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:b37b8ce0ce3b4213ff93773cb716d531f4b6d76555530a4f65a1b6ab78982928
+- kind: project-relative
+  target: codex
+  value: .agents/skills/auto-create-documentation
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/auto-create-documentation/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:549d74f0dc35a8ae194bd74ae369f3d09d81bfb68afc4340b25d7db9af198dc1
+- kind: project-relative
+  target: codex
+  value: .agents/skills/create-pr
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/create-pr/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:ecf59d8c1cb4420493bfd75736a771951a4ef86ecfebde31564c53cc5b22fb4a
+- kind: project-relative
+  target: codex
+  value: .agents/skills/create-pr/templates/default.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:a2cdff693634460b6065b3834b7f545b64d201029d8eef96aecc50af140272ce
+- kind: project-relative
+  target: codex
+  value: .agents/skills/feedback
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/feedback/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:48f073eb053108c74bdc192668cb9c132392d415d9ab42b35b4f7d5f458e6a21
+- kind: project-relative
+  target: codex
+  value: .agents/skills/ideation
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/ideation/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:88bb471aa7daea2449c0d11261b2717b458e530a9fce513eb17ada54f5bac0fc
+- kind: project-relative
+  target: codex
+  value: .agents/skills/implementation
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/implementation/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:bbffa5d72b5bb44c304d605d23082047509c161b68d5db45db017eb5cb5089f2
+- kind: project-relative
+  target: codex
+  value: .agents/skills/japanese-tech-writing
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/japanese-tech-writing/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:99fc6ac0c8c0336bfcb596246839f4eb5de9b4fd82112ea8fe7a1e85f6ac71c4
+- kind: project-relative
+  target: codex
+  value: .agents/skills/task-select
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/task-select/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:8c91d478ff505673743cc07ee6ee741ba976f6662e9704bc06762401f69471df
+- kind: project-relative
+  target: codex
+  value: .agents/skills/write-adr
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/write-adr/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:b37b8ce0ce3b4213ff93773cb716d531f4b6d76555530a4f65a1b6ab78982928
+local_deployed_files:
+- .agents/skills/auto-create-documentation
+- .agents/skills/auto-create-documentation/SKILL.md
+- .agents/skills/create-pr
+- .agents/skills/create-pr/SKILL.md
+- .agents/skills/create-pr/templates/default.md
+- .agents/skills/feedback
+- .agents/skills/feedback/SKILL.md
+- .agents/skills/ideation
+- .agents/skills/ideation/SKILL.md
+- .agents/skills/implementation
+- .agents/skills/implementation/SKILL.md
+- .agents/skills/japanese-tech-writing
+- .agents/skills/japanese-tech-writing/SKILL.md
+- .agents/skills/task-select
+- .agents/skills/task-select/SKILL.md
+- .agents/skills/write-adr
+- .agents/skills/write-adr/SKILL.md
+- .claude/rules/tokfuel.md
+- .claude/skills/auto-create-documentation
+- .claude/skills/auto-create-documentation/SKILL.md
+- .claude/skills/create-pr
+- .claude/skills/create-pr/SKILL.md
+- .claude/skills/create-pr/templates/default.md
+- .claude/skills/feedback
+- .claude/skills/feedback/SKILL.md
+- .claude/skills/ideation
+- .claude/skills/ideation/SKILL.md
+- .claude/skills/implementation
+- .claude/skills/implementation/SKILL.md
+- .claude/skills/japanese-tech-writing
+- .claude/skills/japanese-tech-writing/SKILL.md
+- .claude/skills/task-select
+- .claude/skills/task-select/SKILL.md
+- .claude/skills/write-adr
+- .claude/skills/write-adr/SKILL.md
+local_deployed_file_hashes:
+  .agents/skills/auto-create-documentation/SKILL.md: sha256:549d74f0dc35a8ae194bd74ae369f3d09d81bfb68afc4340b25d7db9af198dc1
+  .agents/skills/create-pr/SKILL.md: sha256:ecf59d8c1cb4420493bfd75736a771951a4ef86ecfebde31564c53cc5b22fb4a
+  .agents/skills/create-pr/templates/default.md: sha256:a2cdff693634460b6065b3834b7f545b64d201029d8eef96aecc50af140272ce
+  .agents/skills/feedback/SKILL.md: sha256:48f073eb053108c74bdc192668cb9c132392d415d9ab42b35b4f7d5f458e6a21
+  .agents/skills/ideation/SKILL.md: sha256:88bb471aa7daea2449c0d11261b2717b458e530a9fce513eb17ada54f5bac0fc
+  .agents/skills/implementation/SKILL.md: sha256:bbffa5d72b5bb44c304d605d23082047509c161b68d5db45db017eb5cb5089f2
+  .agents/skills/japanese-tech-writing/SKILL.md: sha256:99fc6ac0c8c0336bfcb596246839f4eb5de9b4fd82112ea8fe7a1e85f6ac71c4
+  .agents/skills/task-select/SKILL.md: sha256:8c91d478ff505673743cc07ee6ee741ba976f6662e9704bc06762401f69471df
+  .agents/skills/write-adr/SKILL.md: sha256:b37b8ce0ce3b4213ff93773cb716d531f4b6d76555530a4f65a1b6ab78982928
+  .claude/rules/tokfuel.md: sha256:1b4873d8edbd0a23db8d5c15ae8a6f74f7afcbef61825bb09fd569fa00c8581e
+  .claude/skills/auto-create-documentation/SKILL.md: sha256:549d74f0dc35a8ae194bd74ae369f3d09d81bfb68afc4340b25d7db9af198dc1
+  .claude/skills/create-pr/SKILL.md: sha256:ecf59d8c1cb4420493bfd75736a771951a4ef86ecfebde31564c53cc5b22fb4a
+  .claude/skills/create-pr/templates/default.md: sha256:a2cdff693634460b6065b3834b7f545b64d201029d8eef96aecc50af140272ce
+  .claude/skills/feedback/SKILL.md: sha256:48f073eb053108c74bdc192668cb9c132392d415d9ab42b35b4f7d5f458e6a21
+  .claude/skills/ideation/SKILL.md: sha256:88bb471aa7daea2449c0d11261b2717b458e530a9fce513eb17ada54f5bac0fc
+  .claude/skills/implementation/SKILL.md: sha256:bbffa5d72b5bb44c304d605d23082047509c161b68d5db45db017eb5cb5089f2
+  .claude/skills/japanese-tech-writing/SKILL.md: sha256:99fc6ac0c8c0336bfcb596246839f4eb5de9b4fd82112ea8fe7a1e85f6ac71c4
+  .claude/skills/task-select/SKILL.md: sha256:8c91d478ff505673743cc07ee6ee741ba976f6662e9704bc06762401f69471df
+  .claude/skills/write-adr/SKILL.md: sha256:b37b8ce0ce3b4213ff93773cb716d531f4b6d76555530a4f65a1b6ab78982928
