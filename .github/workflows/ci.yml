@@ -56,7 +56,7 @@ jobs:
       - name: Smoke test the packaged app
         run: bash Scripts/smoke-test.sh dist/Tokfuel.app "$RUNNER_TEMP/smoke"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: smoke-test
